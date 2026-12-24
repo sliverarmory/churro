@@ -71,8 +71,8 @@ func summarizeLibraryBaselines(cases []caseResult) libraryBaselineSummary {
 	return result
 }
 
-// All compression and randomization cases share this control result. A failed
-// native-library control fails all four cases; it is never retried or hidden by a
+// All converted cases share this control result. A failed native-library
+// control fails every profile; it is never retried or hidden by a
 // successful conversion. The callback returns only after runner cleanup.
 func ensureLibraryBaseline(b *libraryBaselineResult, execute func() error) error {
 	if b == nil {

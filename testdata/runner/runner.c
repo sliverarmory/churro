@@ -11,6 +11,30 @@ static uintptr_t active_blob;
 static size_t active_blob_size;
 static HANDLE diagnostic_output;
 
+#define PLAIN_DESCRIPTOR_SIZE 480
+#define RANDOMIZED_DECODER_SIZE 4096
+
+static uint32_t read_le32(const unsigned char *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static int is_randomized(const unsigned char *blob, size_t length) {
+    if (length < RANDOMIZED_DECODER_SIZE || memcmp(blob + 252, "CR02", 4)) return 0;
+    uint32_t payload_offset = read_le32(blob + 244);
+    return payload_offset >= RANDOMIZED_DECODER_SIZE && payload_offset < length;
+}
+
+static size_t plain_loader_size(const unsigned char *blob, size_t length) {
+    if (length < PLAIN_DESCRIPTOR_SIZE) return 0;
+    for (size_t config = 0; config <= length - PLAIN_DESCRIPTOR_SIZE; ++config) {
+        if (memcmp(blob + config, "CHURRO01", 8)) continue;
+        uint32_t packed_len = read_le32(blob + config + 16);
+        if ((uint64_t)config + PLAIN_DESCRIPTOR_SIZE + packed_len == (uint64_t)length)
+            return config + PLAIN_DESCRIPTOR_SIZE;
+    }
+    return 0;
+}
+
 /* Keep the exception path allocation-free and leave the exception unhandled.
  * CI must retain the actual crash status, while recording an address that can
  * be matched against the generated loader's disassembly. */
@@ -125,15 +149,29 @@ int main(int argc, char **argv) {
     unsigned char *base = VirtualAlloc(NULL, allocation, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!base) return failure("VirtualAlloc");
     if (fread(base + offset, 1, (size_t)length, file) != (size_t)length || fclose(file)) return 1;
+    unsigned char *blob = base + offset;
+    size_t loader_size = is_randomized(blob, (size_t)length) ? 0 : plain_loader_size(blob, (size_t)length);
     DWORD previous;
-    if (!VirtualProtect(base, allocation, rwx ? PAGE_EXECUTE_READWRITE : PAGE_EXECUTE_READ, &previous)) return failure("VirtualProtect");
+    if (rwx || !loader_size) {
+        /* Unknown and randomized layouts retain the original whole-range
+         * behavior. Randomized stage0 subsequently tightens its own pages. */
+        if (!VirtualProtect(base, allocation, rwx ? PAGE_EXECUTE_READWRITE : PAGE_EXECUTE_READ, &previous))
+            return failure("VirtualProtect");
+    } else {
+        /* Protect the payload first so the loader remains executable when an
+         * unaligned --offset places the payload and loader tail on one page. */
+        if ((size_t)length > loader_size &&
+            !VirtualProtect(blob + loader_size, (size_t)length - loader_size, PAGE_READONLY, &previous))
+            return failure("VirtualProtect payload");
+        if (!VirtualProtect(blob, loader_size, PAGE_EXECUTE_READ, &previous)) return failure("VirtualProtect loader");
+    }
     if (!FlushInstructionCache(GetCurrentProcess(), base, allocation)) return failure("FlushInstructionCache");
-    active_blob = (uintptr_t)(base + offset);
+    active_blob = (uintptr_t)blob;
     active_blob_size = (size_t)length;
     diagnostic_output = GetStdHandle(STD_ERROR_HANDLE);
     PVOID handler = AddVectoredExceptionHandler(1, report_exception);
     if (!handler) return failure("AddVectoredExceptionHandler");
-    uint32_t result = ((blob_entry)(base + offset))();
+    uint32_t result = ((blob_entry)blob)();
     printf("CHURRO_RUNNER_RETURNED=%lu\n", (unsigned long)result);
     int flush_failed = fflush(stdout);
     if (!result && !flush_failed && wait_on_success) Sleep(INFINITE);

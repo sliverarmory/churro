@@ -26,6 +26,12 @@ type Options struct {
 	Randomize bool
 	// Seed makes randomized output reproducible when nonzero.
 	Seed uint64
+	// HeaderOverwrite erases PE headers, or substitutes decoy headers in decoy mode.
+	HeaderOverwrite bool
+	// DecoyPath backs the mapped image with a native PE file at runtime.
+	DecoyPath string
+	// NativePath loads the actual DLL through Windows' native loader at runtime.
+	NativePath string
 }
 
 // DLLToShellcode validates a native DLL, selects its embedded loader, and returns
@@ -40,6 +46,13 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	}
 	if len(entry) > 255 || bytes.IndexByte([]byte(entry), 0) >= 0 {
 		return nil, fmt.Errorf("entry must be a non-NUL export name of at most 255 bytes")
+	}
+	if len(options.DecoyPath) > 259 || len(options.NativePath) > 259 ||
+		bytes.IndexByte([]byte(options.DecoyPath), 0) >= 0 || bytes.IndexByte([]byte(options.NativePath), 0) >= 0 {
+		return nil, fmt.Errorf("runtime paths must be non-NUL strings of at most 259 bytes")
+	}
+	if options.DecoyPath != "" && options.NativePath != "" {
+		return nil, fmt.Errorf("decoy and native loader paths are mutually exclusive")
 	}
 	p, err := parseDLL(dll)
 	if err != nil {
@@ -72,6 +85,15 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	if options.Compress {
 		flags = 1
 	}
+	if options.HeaderOverwrite {
+		flags |= 4
+	}
+	if options.DecoyPath != "" {
+		flags |= 8
+	}
+	if options.NativePath != "" {
+		flags |= 16
+	}
 	if options.Randomize {
 		flags |= 2
 	} else if options.Seed != 0 {
@@ -82,6 +104,11 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	binary.LittleEndian.PutUint32(header[20:], uint32(len(dll)))
 	binary.LittleEndian.PutUint32(header[24:], rva)
 	binary.LittleEndian.PutUint32(header[28:], 0)
+	path := options.DecoyPath
+	if path == "" {
+		path = options.NativePath
+	}
+	copy(header[216:480], path)
 	if err := stage0.PatchHashes(header, 0); err != nil {
 		return nil, err
 	}

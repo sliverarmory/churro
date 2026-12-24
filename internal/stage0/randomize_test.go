@@ -12,11 +12,11 @@ import (
 func TestRandomizeRoundtripAllArchitectures(t *testing.T) {
 	for _, arch := range []string{"386", "amd64", "arm64"} {
 		t.Run(arch, func(t *testing.T) {
-			loader := testLoader(343)
+			loader := testLoader(512)
 			payload := testBytes(97, 0x31)
 			loaderBefore := append([]byte(nil), loader...)
 			payloadBefore := append([]byte(nil), payload...)
-			seed := testBytes(313, 0x72)
+			seed := testBytes(DecoderSize+57, 0x72)
 			reader := bytes.NewReader(seed)
 			image, err := Randomize(arch, loader, payload, reader)
 			if err != nil {
@@ -86,10 +86,10 @@ func TestRandomizeRoundtripAllArchitectures(t *testing.T) {
 }
 
 func TestRandomizeDeterministicAndVariable(t *testing.T) {
-	loader := testLoader(211)
+	loader := testLoader(512)
 	payload := testBytes(35, 0x91)
 	for _, arch := range []string{"386", "amd64", "arm64"} {
-		seed := testBytes(313, 0x18)
+		seed := testBytes(DecoderSize+57, 0x18)
 		first, err := Randomize(arch, loader, payload, bytes.NewReader(seed))
 		if err != nil {
 			t.Fatal(err)
@@ -118,9 +118,9 @@ func TestRandomizeDeterministicAndVariable(t *testing.T) {
 func TestRandomizeLoaderKeyLengths(t *testing.T) {
 	seen := make(map[byte]bool)
 	for selector := 0; selector < 3; selector++ {
-		seed := testBytes(313, byte(selector+1))
+		seed := testBytes(DecoderSize+57, byte(selector+1))
 		seed[40] = byte(selector)
-		image, err := Randomize("amd64", testLoader(180), nil, bytes.NewReader(seed))
+		image, err := Randomize("amd64", testLoader(512), nil, bytes.NewReader(seed))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +129,7 @@ func TestRandomizeLoaderKeyLengths(t *testing.T) {
 		if !bytes.Equal(image[decoderKeyOffset:decoderKeyOffset+int(keyLength)], seed[41:41+int(keyLength)]) {
 			t.Fatal("decoder key differs from entropy")
 		}
-		decodeImageForTest(t, image, 180)
+		decodeImageForTest(t, image, 512)
 	}
 	if !seen[4] || !seen[8] || !seen[16] {
 		t.Fatalf("key lengths seen: %v", seen)
@@ -150,16 +150,16 @@ func TestRandomizeNilEntropyAndEmptyPayload(t *testing.T) {
 
 func TestRandomizeMalformedArguments(t *testing.T) {
 	loader := testLoader(randomizedDescriptorSize)
-	if image, err := Randomize("arm", loader, nil, bytes.NewReader(testBytes(313, 1))); err == nil || image != nil {
+	if image, err := Randomize("arm", loader, nil, bytes.NewReader(testBytes(DecoderSize+57, 1))); err == nil || image != nil {
 		t.Fatal("unsupported architecture accepted")
 	}
 	for _, size := range []int{0, 1, randomizedDescriptorSize - 1} {
-		if image, err := Randomize("amd64", testLoader(size), nil, bytes.NewReader(testBytes(313, 1))); err == nil || image != nil {
+		if image, err := Randomize("amd64", testLoader(size), nil, bytes.NewReader(testBytes(DecoderSize+57, 1))); err == nil || image != nil {
 			t.Fatalf("loader size %d accepted", size)
 		}
 	}
 	for _, available := range []int{0, 1, 39, 40, 41, 42, 56, 57, 100, 312} {
-		seed := testBytes(313, 0x51)
+		seed := testBytes(DecoderSize+57, 0x51)
 		reader := io.LimitReader(bytes.NewReader(seed), int64(available))
 		before := append([]byte(nil), loader...)
 		if image, err := Randomize("386", loader, []byte{1, 2, 3}, reader); err == nil || image != nil {

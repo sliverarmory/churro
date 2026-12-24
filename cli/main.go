@@ -93,6 +93,9 @@ func command() *cobra.Command {
 	c.Flags().BoolVar(&options.Compress, "compression", false, "Alias for --compress")
 	c.Flags().BoolVar(&options.Randomize, "randomize", false, "Encrypt and randomize the loader and payload (requires RWX)")
 	c.Flags().Uint64Var(&options.Seed, "seed", 0, "Reproducible randomization seed (requires --randomize)")
+	c.Flags().BoolVar(&options.HeaderOverwrite, "header-overwrite", false, "Erase PE headers, or substitute decoy headers")
+	c.Flags().StringVar(&options.DecoyPath, "decoy-path", "", "Back the mapped image with this native PE file")
+	c.Flags().StringVar(&options.NativePath, "native-path", "", "Load the actual DLL through Windows' native loader")
 	return c
 }
 

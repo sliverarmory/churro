@@ -1,4 +1,4 @@
-/* A single position-independent image; the patched 168-byte descriptor is last. */
+/* A single position-independent image; the patched 480-byte descriptor is last. */
 ENTRY(churro_start)
 SECTIONS
 {
@@ -7,6 +7,7 @@ SECTIONS
     *(.text*)
     *(.rodata*)
     *(.got*)
+    . = ((. + 480 + 4095) & -4096) - 480;
     KEEP(*(.churro_config))
     churro_payload = .;
   }

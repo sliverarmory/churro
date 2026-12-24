@@ -4,22 +4,23 @@ This standalone driver is adapted from Malasada's Sliver tests. Build it inside
 a disposable snapshot of the commit in `revision`, keeping Sliver's vendored
 dependencies outside Churro's module. The source Sliver checkout is read-only.
 
-The default matrix is mTLS and HTTP × session/beacon × raw/AP32 × plain/randomized:
-16 cases per architecture. Each transport/mode builds one native Windows DLL,
-first checks it with ordinary Windows `LoadLibrary`, then all four compression
-and randomization cases use the current Churro CLI and C runner. Sliver's
+The default matrix is mTLS and HTTP × session/beacon × seven profiles:
+28 cases per architecture. Each transport/mode builds one native Windows DLL,
+first checks it with ordinary Windows `LoadLibrary`, then raw, AP32, randomized,
+header-overwrite, decoy, and native-loader cases use the current Churro CLI and
+C runner. Sliver's
 shellcode conversion and encoders are not used. `RunAtLoad` is false and the
 selected export is `StartW`.
 
 The default `-library-baseline=true` adds four ordinary DLL controls per full
-matrix, separate from the 16 converted cases. Each control requires the same
+matrix, separate from the 28 converted cases. Each control requires the same
 strict registration and completed Ping checks, then its process is stopped
-before the converted executions start. All four cases use the same DLL bytes and
-cached control result. A failed control fails all four converted cases
+before the converted executions start. All seven profiles use the same DLL bytes
+and cached control result. A failed control fails all seven converted cases
 without executing them, distinguishing native DLL or upstream transport failure
 from Churro conversion failure. Reports include separate control totals, hashes,
 PIDs, Ping evidence, and logs. `-library-baseline=false` is an explicit diagnostic
-opt-out; CI requires all four controls and all 16 converted cases.
+opt-out; CI requires all four controls and all 28 converted cases.
 
 Every case requires registration with the generated name, actual runner PID,
 Windows OS, requested architecture, transport, and exact configured endpoint,

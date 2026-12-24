@@ -4,7 +4,10 @@ The baseline implementation passed **84/84 end-to-end cases** on two GOAD Window
 versions. Phase 1 subsequently passed **66/66 cases** on Server 2019: 33 amd64
 and 33 WoW64/386, adding raw/AP32 randomized modes at both offsets. The same VM
 also passed **16/16 Sliver loopback cases** and all four native DLL controls.
-Each row used the same final loader sources and matching architecture artifacts;
+Phase 2 passed **51/51 cases** on both amd64 and WoW64/386, adding section-backed,
+header-overwrite, decoy, and native-loader profiles. The same VM also passed
+**28/28 Sliver loopback cases** and all four native DLL controls. Each row used
+the same final loader sources and matching architecture artifacts;
 report hashes were compared with the local binaries after execution.
 
 | Windows host OS | Process architecture | Result |
@@ -62,9 +65,9 @@ Final embedded loader SHA-256:
 
 | Architecture | Bytes | SHA-256 |
 |---|---:|---|
-| 386 | 10,916 | `58cf1328decb4fabd1de6416423daf3d57747d6d2635ce9742c94f1240c53400` |
-| amd64 | 11,695 | `3a8ceb049d4fc95cea97adbf4d4af95f9045fe94ad1ba591d5368306c9c3b150` |
-| arm64 | 10,197 | `3302c425c6251a6f859366e719610ce2397810a37526657db40f6e59b47038e0` |
+| 386 | 16,384 | `acbaadf6e8b27ac2db8ef1eddda5356ee60aec883e8291f47fce01a838aed8bd` |
+| amd64 | 16,384 | `267c565fb72031fe36a3d885e385c687b1df1635b33a2a94bd61ddb6545dcfb6` |
+| arm64 | 16,384 | `eab3aa491117fb766cae9de48f940480bc8a1ab6d008296c5fa62b49dd7fe940` |
 
 ARM64 has **not** been executed locally in this validation session: no native
 ARM64 GOAD machine was available. Windows 10/11 and Server 2022/2025 have not

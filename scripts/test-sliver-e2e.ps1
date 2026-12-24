@@ -114,7 +114,7 @@ $Started = $false
 $Stdout = $null
 $Stderr = $null
 try {
-    Write-Host "Running four LoadLibrary controls and sixteen converted Sliver loopback cases for Windows/$Architecture on native $NativeArchitecture."
+    Write-Host "Running four LoadLibrary controls and twenty-eight converted Sliver loopback cases for Windows/$Architecture on native $NativeArchitecture."
     $Started = $Process.Start()
     if (-not $Started) { throw 'Could not start the Sliver E2E driver.' }
     $Stdout = $Process.StandardOutput.ReadToEndAsync()
@@ -137,9 +137,9 @@ try {
     $Report = Get-Content -LiteralPath (Join-Path $ResultsDirectory 'coverage.json') -Raw | ConvertFrom-Json
     $BaselineHashes = Assert-LibraryBaselines $Report.library_baselines
     if ($Report.schema_version -ne 1 -or $Report.os -cne 'windows' -or $Report.sliver_revision -cne $Revision -or
-        $Report.status -cne 'pass' -or $Report.arch -cne $Architecture -or $Report.required -ne 16 -or
-        $Report.passed -ne 16 -or $Report.failed -ne 0 -or $Report.not_run -ne 0 -or @($Report.cases).Count -ne 16) {
-        throw 'Sliver E2E report does not prove all sixteen cases passed with successful cleanup.'
+        $Report.status -cne 'pass' -or $Report.arch -cne $Architecture -or $Report.required -ne 28 -or
+        $Report.passed -ne 28 -or $Report.failed -ne 0 -or $Report.not_run -ne 0 -or @($Report.cases).Count -ne 28) {
+        throw 'Sliver E2E report does not prove all twenty-eight cases passed with successful cleanup.'
     }
     if ($Report.environment.native_arch -cne $NativeArchitecture -or $Report.environment.driver_arch -cne $NativeArchitecture) {
         throw 'Sliver E2E did not run a native driver on the required host architecture.'
@@ -147,7 +147,7 @@ try {
     $ExpectedCases = @{}
     foreach ($Transport in @('mtls', 'http')) {
         foreach ($Mode in @('session', 'beacon')) {
-            foreach ($Compression in @('raw', 'aplib', 'raw-random', 'aplib-random')) { $ExpectedCases["$Transport/$Mode/$Compression"] = $true }
+            foreach ($Compression in @('raw', 'aplib', 'raw-random', 'aplib-random', 'header', 'decoy', 'native')) { $ExpectedCases["$Transport/$Mode/$Compression"] = $true }
         }
     }
     foreach ($Case in $Report.cases) {
@@ -164,7 +164,7 @@ try {
         $ExpectedCases.Remove($Key)
     }
     if ($ExpectedCases.Count -ne 0) { throw 'Sliver E2E omitted required cases.' }
-    Write-Host "Passed all four LoadLibrary controls and sixteen Windows/$Architecture converted Sliver loopback cases."
+    Write-Host "Passed all four LoadLibrary controls and twenty-eight Windows/$Architecture converted Sliver loopback cases."
 } finally {
     try {
         if ($Started -and -not $Process.HasExited) {

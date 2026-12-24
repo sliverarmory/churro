@@ -24,13 +24,13 @@ produce a loader that corrupts Windows' platform register.
 
 The image entry is at byte zero. Call it as `uint32_t(void)` using the Windows C
 ABI (`cdecl` on 386). No page alignment relative to the first instruction is
-required. The final 168 bytes are little-endian configuration:
+required. The final 480 bytes are little-endian configuration:
 
 | Offset | Size | Value |
 | --- | --- | --- |
 | 0 | 8 | `CHURRO01` |
 | 8 | 4 | Version `2` |
-| 12 | 4 | Flags: bit 0 selects AP32; bit 1 selects payload encryption |
+| 12 | 4 | Flags: bit 0 AP32; bit 1 encryption; bit 2 header overwrite; bit 3 decoy; bit 4 native |
 | 16 | 4 | Appended payload length |
 | 20 | 4 | Uncompressed DLL length |
 | 24 | 4 | Validated named-export RVA |
@@ -39,7 +39,9 @@ required. The final 168 bytes are little-endian configuration:
 | 40 | 16 | Payload cipher key |
 | 56 | 16 | Payload cipher counter |
 | 72 | 8 | Decoded loader length when randomized; zero otherwise |
-| 80 | 88 | Eleven bootstrap module/API hashes |
+| 80 | 136 | Seventeen bootstrap module/API hashes |
+| 216 | 260 | Runtime decoy/native path, NUL terminated |
+| 476 | 4 | Reserved, zero |
 
 Raw, AP32, or encrypted bytes immediately follow the descriptor. Payload
 encryption uses the legacy ARX-CTR construction with independent key/counter
@@ -54,7 +56,7 @@ symbol is placed at the image end by the linker. Computing them by stepping
 past the fixed-size C descriptor is invalid for compiler optimization purposes;
 LLVM can otherwise remove the decoder based on an out-of-bounds read. The
 generator verifies the payload symbol's location along with the descriptor.
-Randomized conversion prepends a 256-byte architecture-specific decoder and
+Randomized conversion prepends a 4096-byte architecture-specific decoder and
 encrypts the complete original loader with a separate repeating-XOR key. These
 outputs decode in place and therefore require writable executable memory. ARM64
 uses barriers before entry and Windows' instruction-cache flush after bootstrap.
@@ -63,9 +65,11 @@ The loader finds ntdll through the current process's PEB and resolves its loader
 APIs. Imports use Windows' own `LdrLoadDll`/`LdrGetProcedureAddress`, including
 forwarded names and ordinals. Successful initialization wipes and releases the
 dependency-tracking array and AP32 plaintext staging buffer before the export.
-Image memory is initially writable, relocations
-and imports are applied, and section access permissions replace that initial
-mapping. `FlushInstructionCache` precedes execution. Requested writable and
+Image views are created with `NtCreateSection`/`NtMapViewOfSection`, initially
+writable and executable. Page-file-backed views are `MEM_MAPPED`; decoy views
+are `MEM_IMAGE`. Native mode uses `LdrLoadDll` for normal loader registration.
+Relocations and imports are applied, and section access permissions replace the
+initial mapping. Optional header overwrite occurs before final protections. `FlushInstructionCache` precedes execution. Requested writable and
 executable sections retain both permissions. Payload unwind metadata is
 registered on amd64/arm64 before TLS callbacks and `DllMain` run. The selected
 `void(void)` export then runs on the calling thread.

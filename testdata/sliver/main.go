@@ -270,6 +270,14 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	if strings.HasSuffix(c.Compression, "-random") {
 		args = append(args, "--randomize", "--seed", "12297829382473034410")
 	}
+	switch c.Compression {
+	case "header":
+		args = append(args, "--header-overwrite")
+	case "decoy":
+		args = append(args, "--header-overwrite", "--decoy-path", library)
+	case "native":
+		args = append(args, "--native-path", library, "--header-overwrite")
+	}
 	args = append(args, library)
 	if err := runCommand(ctx, 3*time.Minute, env, filepath.Join(logDir, "conversion.log"), opts.churro, args...); err != nil {
 		return fmt.Errorf("convert shared library: %w", err)

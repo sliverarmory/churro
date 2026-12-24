@@ -50,7 +50,7 @@ func matrixCases(transports, modes string) ([]caseResult, error) {
 	var cases []caseResult
 	for _, transport := range selectedTransports {
 		for _, mode := range selectedModes {
-			for _, compression := range []string{"raw", "aplib", "raw-random", "aplib-random"} {
+			for _, compression := range []string{"raw", "aplib", "raw-random", "aplib-random", "header", "decoy", "native"} {
 				cases = append(cases, caseResult{Transport: transport, Mode: mode, Compression: compression, Status: "not_run"})
 			}
 		}
