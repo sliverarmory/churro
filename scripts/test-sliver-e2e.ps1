@@ -78,16 +78,42 @@ $Start.Environment['TEMP'] = $Work
 $Start.Environment['TMP'] = $Work
 foreach ($Argument in @('-server', $Server, '-churro', $Churro, '-runner', $Runner, '-arch', $Architecture,
     '-log-dir', $ResultsDirectory, '-transports', 'mtls,wg,http', '-implant-modes', 'session,beacon',
-    '-timeout', "$($TimeoutMinutes)m", '-startup-timeout', '10m', '-session-timeout', '3m')) {
+    '-library-baseline=true', '-timeout', "$($TimeoutMinutes)m", '-startup-timeout', '10m', '-session-timeout', '3m')) {
     $Start.ArgumentList.Add($Argument)
 }
+
+function Assert-LibraryBaselines($Baselines) {
+    if ($Baselines.enabled -isnot [bool] -or -not $Baselines.enabled -or $Baselines.required -ne 6 -or
+        $Baselines.passed -ne 6 -or $Baselines.failed -ne 0 -or $Baselines.not_run -ne 0 -or @($Baselines.cases).Count -ne 6) {
+        throw 'Sliver E2E report does not prove all six LoadLibrary controls were enabled and passed.'
+    }
+    $ExpectedBaselines = @{}
+    foreach ($Transport in @('mtls', 'wg', 'http')) {
+        foreach ($Mode in @('session', 'beacon')) { $ExpectedBaselines["$Transport-$Mode"] = $true }
+    }
+    $LibraryHashes = @{}
+    foreach ($Baseline in $Baselines.cases) {
+        $Key = "$($Baseline.transport)-$($Baseline.implant_mode)"
+        if ($Baseline.status -cne 'pass' -or -not $ExpectedBaselines.ContainsKey($Key)) {
+            throw "Missing, duplicate, or failed LoadLibrary control: $Key"
+        }
+        if ($Baseline.pid -le 0 -or $Baseline.ping_nonce -ne 0x5a17c0de -or $Baseline.library_sha256 -cnotmatch '^[0-9a-f]{64}$') {
+            throw "Missing process, Ping, or DLL evidence for LoadLibrary control: $Key"
+        }
+        $LibraryHashes[$Key] = $Baseline.library_sha256
+        $ExpectedBaselines.Remove($Key)
+    }
+    if ($ExpectedBaselines.Count -ne 0) { throw 'Sliver E2E omitted required LoadLibrary controls.' }
+    return $LibraryHashes
+}
+
 $Process = [Diagnostics.Process]::new()
 $Process.StartInfo = $Start
 $Started = $false
 $Stdout = $null
 $Stderr = $null
 try {
-    Write-Host "Running all 12 Sliver loopback cases for Windows/$Architecture on native $NativeArchitecture."
+    Write-Host "Running six LoadLibrary controls and 12 converted Sliver loopback cases for Windows/$Architecture on native $NativeArchitecture."
     $Started = $Process.Start()
     if (-not $Started) { throw 'Could not start the Sliver E2E driver.' }
     $Stdout = $Process.StandardOutput.ReadToEndAsync()
@@ -108,6 +134,7 @@ try {
     }
     if ($Process.ExitCode -ne 0) { throw "Sliver E2E driver exited with code $($Process.ExitCode)." }
     $Report = Get-Content -LiteralPath (Join-Path $ResultsDirectory 'coverage.json') -Raw | ConvertFrom-Json
+    $BaselineHashes = Assert-LibraryBaselines $Report.library_baselines
     if ($Report.schema_version -ne 1 -or $Report.os -cne 'windows' -or $Report.sliver_revision -cne $Revision -or
         $Report.status -cne 'pass' -or $Report.arch -cne $Architecture -or $Report.required -ne 12 -or
         $Report.passed -ne 12 -or $Report.failed -ne 0 -or $Report.not_run -ne 0 -or @($Report.cases).Count -ne 12) {
@@ -129,10 +156,14 @@ try {
             $Case.library_sha256 -cnotmatch '^[0-9a-f]{64}$' -or $Case.payload_sha256 -cnotmatch '^[0-9a-f]{64}$') {
             throw "Missing process, Ping, or payload evidence: $Key"
         }
+        $BaselineKey = "$($Case.transport)-$($Case.implant_mode)"
+        if ($Case.library_baseline -cne $BaselineKey -or $Case.library_sha256 -cne $BaselineHashes[$BaselineKey]) {
+            throw "Converted case does not use the DLL verified by its LoadLibrary control: $Key"
+        }
         $ExpectedCases.Remove($Key)
     }
     if ($ExpectedCases.Count -ne 0) { throw 'Sliver E2E omitted required cases.' }
-    Write-Host "Passed all 12 Windows/$Architecture Sliver loopback cases."
+    Write-Host "Passed all six LoadLibrary controls and 12 Windows/$Architecture converted Sliver loopback cases."
 } finally {
     try {
         if ($Started -and -not $Process.HasExited) {

@@ -181,6 +181,9 @@ GitHub Actions run.
 The [Sliver workflow](.github/workflows/sliver-e2e.yml) runs the same five
 Windows/architecture combinations. Each job executes **12 cases**: mTLS,
 WireGuard, and HTTP, each in session and beacon mode, with raw and AP32 buffers.
+Six additional ordinary `LoadLibrary` controls run each generated DLL before
+conversion, using the same registration and Ping requirements. Controls and
+converted cases are reported separately, and both must pass.
 The ARM64 server, driver, and payload runner execute natively on Windows ARM64;
 386 payloads execute in a 386 runner under WoW64.
 
@@ -190,8 +193,8 @@ dependencies. Sliver generates native DLLs, which the **current Churro CLI**
 converts. Sliver's bundled shellcode converter is not used. All callbacks use
 loopback addresses. Operator, mTLS, and HTTP listeners bind to loopback; the
 pinned Sliver WireGuard implementation binds its UDP socket to all interfaces,
-even when its RPC request specifies loopback. Every case must register with the expected name,
-PID, OS, architecture, transport, and endpoint, then return the exact Ping
+even when its RPC request specifies loopback. Every case must register with the
+expected name, PID, OS, architecture, transport, and endpoint, then return the exact Ping
 nonce. Beacon cases require a completed task and decoded response; merely
 queuing a task does not pass.
 

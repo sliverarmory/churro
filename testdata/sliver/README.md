@@ -6,9 +6,20 @@ dependencies outside Churro's module. The source Sliver checkout is read-only.
 
 The default matrix is mTLS, WireGuard, and HTTP × session/beacon × raw/AP32:
 12 cases per architecture. Each transport/mode builds one native Windows DLL,
-then both compression cases use the current Churro CLI and C runner. Sliver's
+first checks it with ordinary Windows `LoadLibrary`, then both compression
+cases use the current Churro CLI and C runner. Sliver's
 shellcode conversion and encoders are not used. `RunAtLoad` is false and the
 selected export is `StartW`.
+
+The default `-library-baseline=true` adds six ordinary DLL controls per full
+matrix, separate from the 12 converted cases. Each control requires the same
+strict registration and completed Ping checks, then its process is stopped
+before either converted execution starts. Both compression cases use the same
+DLL bytes and cached control result. A failed control fails both converted cases
+without executing them, distinguishing native DLL or upstream transport failure
+from Churro conversion failure. Reports include separate control totals, hashes,
+PIDs, Ping evidence, and logs. `-library-baseline=false` is an explicit diagnostic
+opt-out; CI requires all six controls and all 12 converted cases.
 
 Every case requires registration with the generated name, actual runner PID,
 Windows OS, requested architecture, transport, and exact configured endpoint,

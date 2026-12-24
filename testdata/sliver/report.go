@@ -10,18 +10,20 @@ import (
 )
 
 type caseResult struct {
-	Transport     string `json:"transport"`
-	Mode          string `json:"implant_mode"`
-	Compression   string `json:"compression"`
-	Status        string `json:"status"`
-	DurationMS    int64  `json:"duration_ms"`
-	Detail        string `json:"detail,omitempty"`
-	LibrarySHA256 string `json:"library_sha256,omitempty"`
-	PayloadSHA256 string `json:"payload_sha256,omitempty"`
-	PayloadBytes  int64  `json:"payload_bytes,omitempty"`
-	ImplantName   string `json:"implant_name,omitempty"`
-	PID           int    `json:"pid,omitempty"`
-	PingNonce     int32  `json:"ping_nonce,omitempty"`
+	Transport       string `json:"transport"`
+	Mode            string `json:"implant_mode"`
+	Compression     string `json:"compression"`
+	Status          string `json:"status"`
+	DurationMS      int64  `json:"duration_ms"`
+	Detail          string `json:"detail,omitempty"`
+	LibrarySHA256   string `json:"library_sha256,omitempty"`
+	PayloadSHA256   string `json:"payload_sha256,omitempty"`
+	PayloadBytes    int64  `json:"payload_bytes,omitempty"`
+	ImplantName     string `json:"implant_name,omitempty"`
+	PID             int    `json:"pid,omitempty"`
+	PingNonce       int32  `json:"ping_nonce,omitempty"`
+	LibraryBaseline string `json:"library_baseline,omitempty"`
+	baseline        *libraryBaselineResult
 }
 
 type hostEvidence struct {
@@ -93,6 +95,10 @@ func matrixError(cases []caseResult) error {
 	if len(cases) == 0 || passed != len(cases) {
 		return fmt.Errorf("%d/%d cases passed (%d failed, %d not run)", passed, len(cases), failed, notRun)
 	}
+	baselines := summarizeLibraryBaselines(cases)
+	if baselines.Enabled && baselines.Passed != baselines.Required {
+		return fmt.Errorf("%d/%d ordinary DLL controls passed (%d failed, %d not run)", baselines.Passed, baselines.Required, baselines.Failed, baselines.NotRun)
+	}
 	return nil
 }
 
@@ -102,28 +108,30 @@ func writeReport(dir, arch string, cases []caseResult) error {
 
 func writeReportWithError(dir, arch string, cases []caseResult, runErr error) error {
 	passed, failed, notRun := countCases(cases)
+	baselines := summarizeLibraryBaselines(cases)
 	status := "pass"
 	detail := ""
 	if runErr != nil {
 		detail = runErr.Error()
 	}
-	if runErr != nil || passed != len(cases) || len(cases) == 0 {
+	if runErr != nil || matrixError(cases) != nil {
 		status = "fail"
 	}
 	report := struct {
-		SchemaVersion  int          `json:"schema_version"`
-		OS             string       `json:"os"`
-		Arch           string       `json:"arch"`
-		Required       int          `json:"required"`
-		Passed         int          `json:"passed"`
-		Failed         int          `json:"failed"`
-		NotRun         int          `json:"not_run"`
-		Cases          []caseResult `json:"cases"`
-		Environment    hostEvidence `json:"environment"`
-		SliverRevision string       `json:"sliver_revision"`
-		Status         string       `json:"status"`
-		Error          string       `json:"error,omitempty"`
-	}{1, "windows", arch, len(cases), passed, failed, notRun, cases, reportEnvironment, strings.TrimSpace(sliverRevision), status, detail}
+		SchemaVersion    int                    `json:"schema_version"`
+		OS               string                 `json:"os"`
+		Arch             string                 `json:"arch"`
+		Required         int                    `json:"required"`
+		Passed           int                    `json:"passed"`
+		Failed           int                    `json:"failed"`
+		NotRun           int                    `json:"not_run"`
+		Cases            []caseResult           `json:"cases"`
+		Environment      hostEvidence           `json:"environment"`
+		SliverRevision   string                 `json:"sliver_revision"`
+		Status           string                 `json:"status"`
+		Error            string                 `json:"error,omitempty"`
+		LibraryBaselines libraryBaselineSummary `json:"library_baselines"`
+	}{1, "windows", arch, len(cases), passed, failed, notRun, cases, reportEnvironment, strings.TrimSpace(sliverRevision), status, detail, baselines}
 	data, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
 		return err
@@ -143,6 +151,15 @@ func writeReportWithError(dir, arch string, cases []caseResult, runErr error) er
 	for _, c := range cases {
 		fmt.Fprintf(&md, "| %s | %s | %s | %s | %d | %s |\n", c.Transport, c.Mode, c.Compression,
 			strings.ToUpper(c.Status), c.DurationMS, escape.Replace(html.EscapeString(c.Detail)))
+	}
+	if baselines.Enabled {
+		fmt.Fprintf(&md, "\n## Ordinary LoadLibrary controls\n\n%d/%d passed; %d failed; %d not run. These controls are separate from the 12 converted cases.\n\n", baselines.Passed, baselines.Required, baselines.Failed, baselines.NotRun)
+		md.WriteString("| Transport | Mode | Result | PID | Time (ms) | Detail |\n|---|---|---|---:|---:|---|\n")
+		for _, b := range baselines.Cases {
+			fmt.Fprintf(&md, "| %s | %s | %s | %d | %d | %s |\n", b.Transport, b.Mode, strings.ToUpper(b.Status), b.PID, b.DurationMS, escape.Replace(html.EscapeString(b.Detail)))
+		}
+	} else {
+		md.WriteString("\nOrdinary LoadLibrary controls were explicitly disabled.\n")
 	}
 	return os.WriteFile(filepath.Join(dir, "coverage.md"), []byte(md.String()), 0o600)
 }

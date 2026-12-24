@@ -32,6 +32,7 @@ type options struct {
 	server, churro, runner, arch, logDir    string
 	transports, modes                       string
 	timeout, startupTimeout, sessionTimeout time.Duration
+	libraryBaseline                         bool
 }
 
 func main() {
@@ -43,6 +44,7 @@ func main() {
 	flag.StringVar(&opts.logDir, "log-dir", "", "directory for diagnostic logs")
 	flag.StringVar(&opts.transports, "transports", "mtls,wg,http", "comma-separated transports")
 	flag.StringVar(&opts.modes, "implant-modes", "session,beacon", "comma-separated implant modes")
+	flag.BoolVar(&opts.libraryBaseline, "library-baseline", true, "require an ordinary LoadLibrary registration/Ping control for each generated DLL")
 	flag.DurationVar(&opts.timeout, "timeout", 60*time.Minute, "overall test timeout")
 	flag.DurationVar(&opts.startupTimeout, "startup-timeout", 10*time.Minute, "daemon startup timeout")
 	flag.DurationVar(&opts.sessionTimeout, "session-timeout", 3*time.Minute, "implant connection timeout")
@@ -74,6 +76,7 @@ func run(parent context.Context, opts options) (resultErr error) {
 	if err != nil {
 		return err
 	}
+	prepareLibraryBaselines(cases, opts.libraryBaseline)
 	// Even startup failures produce a report with every expected case visible.
 	defer func() {
 		resultErr = errors.Join(resultErr, writeReportWithError(opts.logDir, opts.arch, cases, resultErr))
@@ -249,6 +252,15 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	if err := os.WriteFile(library, generated.File.Data, 0o600); err != nil {
 		return err
 	}
+	if c.baseline != nil {
+		c.baseline.ImplantName, c.baseline.LibrarySHA256 = c.ImplantName, c.LibrarySHA256
+		if err := ensureLibraryBaseline(c.baseline, func() error {
+			return runLibraryBaseline(ctx, opts, rpc, server, l, env, library, c.baseline)
+		}); err != nil {
+			printLogTail(filepath.Join(opts.logDir, "logs", key+"-library-baseline", "runner.log"))
+			return err
+		}
+	}
 	// Requesting Sliver SHELLCODE would select Sliver's own backend. Always use
 	// this checkout's CLI to convert the generated shared library instead.
 	args := []string{"--call-export", "StartW", "-o", blob}
@@ -276,6 +288,9 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	}
 	defer func() { resultErr = errors.Join(resultErr, runner.stop()) }()
 	c.PID = runner.cmd.Process.Pid
+	if c.baseline != nil && c.PID == c.baseline.PID {
+		return errors.New("runner PID reused from ordinary DLL control; cannot prove a fresh converted execution")
+	}
 	sessionCtx, sessionCancel := context.WithTimeout(ctx, opts.sessionTimeout)
 	target, err := waitForTarget(sessionCtx, rpc, server, runner, l, generated.ImplantName, opts.arch, c.Mode)
 	sessionCancel()
