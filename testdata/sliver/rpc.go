@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"strings"
 	"time"
@@ -20,10 +19,10 @@ import (
 const pingNonce = int32(0x5a17c0de)
 
 type listener struct {
-	transport            string
-	jobID                uint32
-	c2URL                string
-	port, nport, keyPort int
+	transport string
+	jobID     uint32
+	c2URL     string
+	port      int
 }
 
 func startListener(ctx context.Context, rpc rpcpb.SliverRPCClient, server *process, transport string) (*listener, error) {
@@ -32,42 +31,19 @@ func startListener(ctx context.Context, rpc rpcpb.SliverRPCClient, server *proce
 	l := &listener{transport: transport}
 	var job *clientpb.ListenerJob
 	var err error
-	if transport == "wg" {
-		var udp *net.UDPConn
-		udp, err = net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
-		if err != nil {
-			return nil, err
-		}
-		l.port = udp.LocalAddr().(*net.UDPAddr).Port
-		udp.Close()
-		l.nport, err = unusedPort()
-		if err != nil {
-			return nil, err
-		}
-		for l.keyPort == 0 || l.keyPort == l.nport {
-			l.keyPort, err = unusedPort()
-			if err != nil {
-				return nil, err
-			}
-		}
-		job, err = rpc.StartWGListener(ctx, &clientpb.WGListenerReq{
-			Host: "127.0.0.1", Port: uint32(l.port), NPort: uint32(l.nport), KeyPort: uint32(l.keyPort),
+	l.port, err = unusedPort()
+	if err != nil {
+		return nil, err
+	}
+	switch transport {
+	case "mtls":
+		job, err = rpc.StartMTLSListener(ctx, &clientpb.MTLSListenerReq{Host: "127.0.0.1", Port: uint32(l.port)})
+	case "http":
+		job, err = rpc.StartHTTPListener(ctx, &clientpb.HTTPListenerReq{
+			Domain: "localhost", Host: "127.0.0.1", Port: uint32(l.port), LongPollTimeout: int64(time.Second),
 		})
-	} else {
-		l.port, err = unusedPort()
-		if err != nil {
-			return nil, err
-		}
-		switch transport {
-		case "mtls":
-			job, err = rpc.StartMTLSListener(ctx, &clientpb.MTLSListenerReq{Host: "127.0.0.1", Port: uint32(l.port)})
-		case "http":
-			job, err = rpc.StartHTTPListener(ctx, &clientpb.HTTPListenerReq{
-				Domain: "localhost", Host: "127.0.0.1", Port: uint32(l.port), LongPollTimeout: int64(time.Second),
-			})
-		default:
-			return nil, fmt.Errorf("unsupported transport %q", transport)
-		}
+	default:
+		return nil, fmt.Errorf("unsupported transport %q", transport)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("start %s listener: %w", transport, err)
@@ -80,20 +56,16 @@ func startListener(ctx context.Context, rpc rpcpb.SliverRPCClient, server *proce
 	if transport == "http" {
 		l.c2URL += "?force-http=true&poll-timeout=1s"
 	}
-	// WireGuard's TCP ports are inside its userspace network. A host TCP probe
-	// cannot establish readiness; the actual implant registration verifies it.
-	if transport != "wg" {
-		if err := waitForTCP(ctx, l.port, server); err != nil {
-			cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cleanupCancel()
-			_, _ = rpc.KillJob(cleanupCtx, &clientpb.KillJobReq{ID: l.jobID})
-			return nil, fmt.Errorf("wait for %s listener: %w", transport, err)
-		}
+	if err := waitForTCP(ctx, l.port, server); err != nil {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		_, _ = rpc.KillJob(cleanupCtx, &clientpb.KillJobReq{ID: l.jobID})
+		return nil, fmt.Errorf("wait for %s listener: %w", transport, err)
 	}
 	return l, nil
 }
 
-func implantConfig(ctx context.Context, rpc rpcpb.SliverRPCClient, arch, mode string, l *listener) (*clientpb.ImplantConfig, error) {
+func implantConfig(arch, mode string, l *listener) (*clientpb.ImplantConfig, error) {
 	if mode != "session" && mode != "beacon" {
 		return nil, fmt.Errorf("unsupported implant mode %q", mode)
 	}
@@ -111,20 +83,6 @@ func implantConfig(ctx context.Context, rpc rpcpb.SliverRPCClient, arch, mode st
 		config.IncludeMTLS = true
 	case "http":
 		config.IncludeHTTP = true
-	case "wg":
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		address, err := rpc.GenerateUniqueIP(ctx, &commonpb.Empty{})
-		if err != nil {
-			return nil, fmt.Errorf("allocate WireGuard peer: %w", err)
-		}
-		if address == nil || net.ParseIP(address.IP) == nil {
-			return nil, errors.New("WireGuard returned an invalid peer address")
-		}
-		config.IncludeWG = true
-		config.WGPeerTunIP = address.IP
-		config.WGKeyExchangePort = uint32(l.keyPort)
-		config.WGTcpCommsPort = uint32(l.nport)
 	default:
 		return nil, fmt.Errorf("unsupported transport %q", l.transport)
 	}

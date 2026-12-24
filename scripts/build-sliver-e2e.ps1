@@ -87,42 +87,6 @@ function Invoke-BuildCommand([string]$Name, [string]$Executable, [string[]]$Argu
     }
 }
 
-function Set-ServerFixture([string]$SnapshotDirectory, [string]$ManifestPath, [string]$PinnedRevision) {
-    $Manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
-    if ($Manifest.schema_version -ne 1 -or $Manifest.sliver_revision -cne $PinnedRevision -or
-        $Manifest.scope -cne 'server-only' -or [string]::IsNullOrWhiteSpace($Manifest.reason) -or @($Manifest.patches).Count -ne 1) {
-        throw 'Invalid server fixture manifest: expected one server-only override for the pinned Sliver revision.'
-    }
-    $Patch = $Manifest.patches[0]
-    # This allowlist deliberately prevents fixture metadata from selecting
-    # implant, client, or vendored sources, or broadening the replacement.
-    if ($Patch.path -cne 'server/c2/wireguard_bind_default.go' -or
-        $Patch.original_sha256 -cne '0391d1f1f989cfbd789326d062f480ea39141f47d8b77eaff5afcc77997650af' -or
-        $Patch.patched_sha256 -cne '4757465f86661f64c8e6b9f2a41518bd35eb9c4e53a7e154c5e4b8ee5f500a97' -or
-        $Patch.replace_from -cne 'return conn.NewDefaultBind()' -or $Patch.replace_to -cne 'return conn.NewStdNetBind()') {
-        throw 'Server fixture manifest does not match the exact allowed StdNetBind override.'
-    }
-    $File = Join-Path $SnapshotDirectory $Patch.path
-    $OriginalHash = (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($OriginalHash -cne $Patch.original_sha256) { throw "Server fixture original source checksum mismatch: got $OriginalHash, expected $($Patch.original_sha256)." }
-    $UTF8 = [Text.UTF8Encoding]::new($false, $true)
-    $Content = [IO.File]::ReadAllText($File, $UTF8)
-    $Position = $Content.IndexOf($Patch.replace_from, [StringComparison]::Ordinal)
-    if ($Position -lt 0 -or $Content.IndexOf($Patch.replace_from, $Position + $Patch.replace_from.Length, [StringComparison]::Ordinal) -ge 0) {
-        throw 'Server fixture replacement must occur exactly once.'
-    }
-    [IO.File]::WriteAllText($File, $Content.Replace($Patch.replace_from, $Patch.replace_to), $UTF8)
-    $PatchedHash = (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($PatchedHash -cne $Patch.patched_sha256) { throw 'Server fixture patched source checksum mismatch.' }
-    Write-Host 'Applied the declared server-only StdNetBind fixture override in the disposable source snapshot.'
-    return [ordered]@{
-        manifest_path = 'testdata/sliver/server-fixture.json'
-        manifest_sha256 = (Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        manifest = $Manifest
-        files = @([ordered]@{ path = $Patch.path; original_sha256 = $OriginalHash; patched_sha256 = $PatchedHash })
-    }
-}
-
 try {
     $env:CGO_ENABLED = '0'
     $env:GOOS = 'windows'
@@ -169,7 +133,6 @@ try {
             throw "Pinned Sliver $($Pin.Key) does not match $($Pin.Value)."
         }
     }
-    $ServerFixture = Set-ServerFixture $Snapshot (Join-Path $Root 'testdata/sliver/server-fixture.json') $Revision
     $DriverSource = Join-Path $Snapshot 'test/churro-e2e'
     New-Item -ItemType Directory -Path $DriverSource | Out-Null
     $SourceHashes = [ordered]@{}
@@ -195,7 +158,6 @@ try {
         host_arch = $NativeArchitecture
         go_version = $ExpectedGo
         zig_version = $ExpectedZig
-        server_fixture = $ServerFixture
         driver_sources = $SourceHashes
         binaries = $BinaryHashes
     }

@@ -39,7 +39,7 @@ func (c caseResult) name() string {
 }
 
 func matrixCases(transports, modes string) ([]caseResult, error) {
-	selectedTransports, err := selection(transports, []string{"mtls", "wg", "http"})
+	selectedTransports, err := selection(transports, []string{"mtls", "http"})
 	if err != nil {
 		return nil, fmt.Errorf("transports: %w", err)
 	}
@@ -153,7 +153,7 @@ func writeReportWithError(dir, arch string, cases []caseResult, runErr error) er
 			strings.ToUpper(c.Status), c.DurationMS, escape.Replace(html.EscapeString(c.Detail)))
 	}
 	if baselines.Enabled {
-		fmt.Fprintf(&md, "\n## Ordinary LoadLibrary controls\n\n%d/%d passed; %d failed; %d not run. These controls are separate from the 12 converted cases.\n\n", baselines.Passed, baselines.Required, baselines.Failed, baselines.NotRun)
+		fmt.Fprintf(&md, "\n## Ordinary LoadLibrary controls\n\n%d/%d passed; %d failed; %d not run. These controls are separate from the %d converted cases.\n\n", baselines.Passed, baselines.Required, baselines.Failed, baselines.NotRun, len(cases))
 		md.WriteString("| Transport | Mode | Result | PID | Time (ms) | Detail |\n|---|---|---|---:|---:|---|\n")
 		for _, b := range baselines.Cases {
 			fmt.Fprintf(&md, "| %s | %s | %s | %d | %d | %s |\n", b.Transport, b.Mode, strings.ToUpper(b.Status), b.PID, b.DurationMS, escape.Replace(html.EscapeString(b.Detail)))

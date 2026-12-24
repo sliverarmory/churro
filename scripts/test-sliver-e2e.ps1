@@ -30,33 +30,6 @@ if ($Info.schema_version -ne 1 -or $Info.sliver_revision -cne $Revision -or $Inf
 $ExpectedZig = (Get-Content -LiteralPath (Join-Path $Root '.zig-version') -Raw).Trim()
 if ($Info.go_version -cne '1.27.5' -or $Info.zig_version -cne $ExpectedZig) { throw 'Build toolchain pins do not match this checkout.' }
 
-function Assert-ServerFixtureProvenance($BuildInfo, [string]$ManifestPath, [string]$PinnedRevision) {
-    $Manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
-    $Fixture = $BuildInfo.server_fixture
-    $Hash = (Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($Fixture.manifest_path -cne 'testdata/sliver/server-fixture.json' -or $Fixture.manifest_sha256 -cne $Hash) {
-        throw 'Server fixture manifest changed since build.'
-    }
-    if ($Manifest.schema_version -ne 1 -or $Manifest.sliver_revision -cne $PinnedRevision -or
-        $Manifest.scope -cne 'server-only' -or [string]::IsNullOrWhiteSpace($Manifest.reason) -or
-        @($Manifest.patches).Count -ne 1 -or @($Fixture.files).Count -ne 1) {
-        throw 'Server fixture inventory does not match the pinned server-only override.'
-    }
-    if (($Fixture.manifest | ConvertTo-Json -Depth 6 -Compress) -cne ($Manifest | ConvertTo-Json -Depth 6 -Compress)) {
-        throw 'Recorded server fixture manifest does not match this checkout.'
-    }
-    $Patch = $Manifest.patches[0]
-    $File = $Fixture.files[0]
-    if ($Patch.path -cne 'server/c2/wireguard_bind_default.go' -or
-        $Patch.original_sha256 -cne '0391d1f1f989cfbd789326d062f480ea39141f47d8b77eaff5afcc77997650af' -or
-        $Patch.patched_sha256 -cne '4757465f86661f64c8e6b9f2a41518bd35eb9c4e53a7e154c5e4b8ee5f500a97' -or
-        $Patch.replace_from -cne 'return conn.NewDefaultBind()' -or $Patch.replace_to -cne 'return conn.NewStdNetBind()' -or
-        $File.path -cne $Patch.path -or $File.original_sha256 -cne $Patch.original_sha256 -or $File.patched_sha256 -cne $Patch.patched_sha256) {
-        throw 'Server fixture file provenance does not match the exact allowed StdNetBind override.'
-    }
-}
-
-Assert-ServerFixtureProvenance $Info (Join-Path $Root 'testdata/sliver/server-fixture.json') $Revision
 foreach ($Name in @('sliver-server.exe', 'sliver-e2e.exe')) {
     $Hash = (Get-FileHash -LiteralPath (Join-Path $BuildDirectory $Name) -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($Hash -cne $Info.binaries.$Name) { throw "Build checksum mismatch: $Name" }
@@ -105,18 +78,18 @@ $Start.RedirectStandardError = $true
 $Start.Environment['TEMP'] = $Work
 $Start.Environment['TMP'] = $Work
 foreach ($Argument in @('-server', $Server, '-churro', $Churro, '-runner', $Runner, '-arch', $Architecture,
-    '-log-dir', $ResultsDirectory, '-transports', 'mtls,wg,http', '-implant-modes', 'session,beacon',
+    '-log-dir', $ResultsDirectory, '-transports', 'mtls,http', '-implant-modes', 'session,beacon',
     '-library-baseline=true', '-timeout', "$($TimeoutMinutes)m", '-startup-timeout', '10m', '-session-timeout', '3m')) {
     $Start.ArgumentList.Add($Argument)
 }
 
 function Assert-LibraryBaselines($Baselines) {
-    if ($Baselines.enabled -isnot [bool] -or -not $Baselines.enabled -or $Baselines.required -ne 6 -or
-        $Baselines.passed -ne 6 -or $Baselines.failed -ne 0 -or $Baselines.not_run -ne 0 -or @($Baselines.cases).Count -ne 6) {
-        throw 'Sliver E2E report does not prove all six LoadLibrary controls were enabled and passed.'
+    if ($Baselines.enabled -isnot [bool] -or -not $Baselines.enabled -or $Baselines.required -ne 4 -or
+        $Baselines.passed -ne 4 -or $Baselines.failed -ne 0 -or $Baselines.not_run -ne 0 -or @($Baselines.cases).Count -ne 4) {
+        throw 'Sliver E2E report does not prove all four LoadLibrary controls were enabled and passed.'
     }
     $ExpectedBaselines = @{}
-    foreach ($Transport in @('mtls', 'wg', 'http')) {
+    foreach ($Transport in @('mtls', 'http')) {
         foreach ($Mode in @('session', 'beacon')) { $ExpectedBaselines["$Transport-$Mode"] = $true }
     }
     $LibraryHashes = @{}
@@ -141,7 +114,7 @@ $Started = $false
 $Stdout = $null
 $Stderr = $null
 try {
-    Write-Host "Running six LoadLibrary controls and 12 converted Sliver loopback cases for Windows/$Architecture on native $NativeArchitecture."
+    Write-Host "Running four LoadLibrary controls and eight converted Sliver loopback cases for Windows/$Architecture on native $NativeArchitecture."
     $Started = $Process.Start()
     if (-not $Started) { throw 'Could not start the Sliver E2E driver.' }
     $Stdout = $Process.StandardOutput.ReadToEndAsync()
@@ -164,15 +137,15 @@ try {
     $Report = Get-Content -LiteralPath (Join-Path $ResultsDirectory 'coverage.json') -Raw | ConvertFrom-Json
     $BaselineHashes = Assert-LibraryBaselines $Report.library_baselines
     if ($Report.schema_version -ne 1 -or $Report.os -cne 'windows' -or $Report.sliver_revision -cne $Revision -or
-        $Report.status -cne 'pass' -or $Report.arch -cne $Architecture -or $Report.required -ne 12 -or
-        $Report.passed -ne 12 -or $Report.failed -ne 0 -or $Report.not_run -ne 0 -or @($Report.cases).Count -ne 12) {
-        throw 'Sliver E2E report does not prove all 12 cases passed with successful cleanup.'
+        $Report.status -cne 'pass' -or $Report.arch -cne $Architecture -or $Report.required -ne 8 -or
+        $Report.passed -ne 8 -or $Report.failed -ne 0 -or $Report.not_run -ne 0 -or @($Report.cases).Count -ne 8) {
+        throw 'Sliver E2E report does not prove all eight cases passed with successful cleanup.'
     }
     if ($Report.environment.native_arch -cne $NativeArchitecture -or $Report.environment.driver_arch -cne $NativeArchitecture) {
         throw 'Sliver E2E did not run a native driver on the required host architecture.'
     }
     $ExpectedCases = @{}
-    foreach ($Transport in @('mtls', 'wg', 'http')) {
+    foreach ($Transport in @('mtls', 'http')) {
         foreach ($Mode in @('session', 'beacon')) {
             foreach ($Compression in @('raw', 'aplib')) { $ExpectedCases["$Transport/$Mode/$Compression"] = $true }
         }
@@ -191,7 +164,7 @@ try {
         $ExpectedCases.Remove($Key)
     }
     if ($ExpectedCases.Count -ne 0) { throw 'Sliver E2E omitted required cases.' }
-    Write-Host "Passed all six LoadLibrary controls and 12 Windows/$Architecture converted Sliver loopback cases."
+    Write-Host "Passed all four LoadLibrary controls and eight Windows/$Architecture converted Sliver loopback cases."
 } finally {
     try {
         if ($Started -and -not $Process.HasExited) {

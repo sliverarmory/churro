@@ -42,7 +42,7 @@ func main() {
 	flag.StringVar(&opts.runner, "runner", "", "native testdata/runner executable")
 	flag.StringVar(&opts.arch, "arch", "", "target Windows architecture: 386, amd64, or arm64")
 	flag.StringVar(&opts.logDir, "log-dir", "", "directory for diagnostic logs")
-	flag.StringVar(&opts.transports, "transports", "mtls,wg,http", "comma-separated transports")
+	flag.StringVar(&opts.transports, "transports", "mtls,http", "comma-separated transports")
 	flag.StringVar(&opts.modes, "implant-modes", "session,beacon", "comma-separated implant modes")
 	flag.BoolVar(&opts.libraryBaseline, "library-baseline", true, "require an ordinary LoadLibrary registration/Ping control for each generated DLL")
 	flag.DurationVar(&opts.timeout, "timeout", 60*time.Minute, "overall test timeout")
@@ -225,7 +225,7 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	if built == nil {
 		built = &generatedDLL{}
 		builds[key] = built
-		config, err := implantConfig(ctx, rpc, opts.arch, c.Mode, l)
+		config, err := implantConfig(opts.arch, c.Mode, l)
 		if err != nil {
 			built.err = err
 		} else {

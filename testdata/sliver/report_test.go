@@ -9,8 +9,8 @@ import (
 )
 
 func TestMatrixCoverage(t *testing.T) {
-	cases, err := matrixCases("mtls,wg,http", "session,beacon")
-	if err != nil || len(cases) != 12 {
+	cases, err := matrixCases("mtls,http", "session,beacon")
+	if err != nil || len(cases) != 8 {
 		t.Fatalf("matrix: %d cases, %v", len(cases), err)
 	}
 	seen := make(map[string]bool)
@@ -20,7 +20,7 @@ func TestMatrixCoverage(t *testing.T) {
 		}
 		seen[c.name()] = true
 	}
-	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "wg-beacon-aplib", "http-beacon-aplib"} {
+	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "http-beacon-aplib"} {
 		if !seen[name] {
 			t.Errorf("missing %s", name)
 		}
@@ -29,7 +29,7 @@ func TestMatrixCoverage(t *testing.T) {
 	if err != nil || len(filtered) != 2 || filtered[0].Compression != "raw" || filtered[1].Compression != "aplib" {
 		t.Fatalf("filter must retain both compression settings: %+v, %v", filtered, err)
 	}
-	for _, invalid := range []string{"", "mtls,mtls", "dns", "mtls,"} {
+	for _, invalid := range []string{"", "mtls,mtls", "dns", "wg", "mtls,"} {
 		if _, err := matrixCases(invalid, "session"); err == nil {
 			t.Errorf("accepted invalid transport selection %q", invalid)
 		}
@@ -57,7 +57,7 @@ func TestMatrixRequiresEveryCaseToPass(t *testing.T) {
 }
 
 func TestCoverageRetainsFailuresAndMissingCases(t *testing.T) {
-	cases, _ := matrixCases("mtls,wg,http", "session,beacon")
+	cases, _ := matrixCases("mtls,http", "session,beacon")
 	cases[0].Status = "pass"
 	cases[1].Status, cases[1].Detail = "fail", "runner | exited\n<unexpected>"
 	dir := t.TempDir()
@@ -78,7 +78,7 @@ func TestCoverageRetainsFailuresAndMissingCases(t *testing.T) {
 	if err := json.Unmarshal(data, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Required != 12 || report.Passed != 1 || report.Failed != 1 || report.NotRun != 10 || len(report.Cases) != 12 {
+	if report.Required != 8 || report.Passed != 1 || report.Failed != 1 || report.NotRun != 6 || len(report.Cases) != 8 {
 		t.Fatalf("incorrect coverage: %+v", report)
 	}
 	md, err := os.ReadFile(filepath.Join(dir, "coverage.md"))

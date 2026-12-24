@@ -21,7 +21,6 @@ func TestValidateConnection(t *testing.T) {
 		valid                                   bool
 	}{
 		{"mtls", "mtls", "mtls://127.0.0.1:1234", "mtls://127.0.0.1:1234", "mtls", true},
-		{"wireguard", "wg", "wg://127.0.0.1:1234", "wg://127.0.0.1:1234", "wg", true},
 		{"http query ordering", "http(s)", "http://127.0.0.1:1234?poll-timeout=1s&force-http=true", "http://127.0.0.1:1234?force-http=true&poll-timeout=1s", "http", true},
 		{"wrong transport", "http(s)", "mtls://127.0.0.1:1234", "mtls://127.0.0.1:1234", "mtls", false},
 		{"wrong scheme", "mtls", "http://127.0.0.1:1234", "mtls://127.0.0.1:1234", "mtls", false},

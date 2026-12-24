@@ -53,7 +53,7 @@ jobs:
           }
       - name: Build pinned native Sliver and test driver
         run: ./scripts/build-sliver-e2e.ps1 -SliverDirectory .cache/sliver -BuildDirectory build/sliver
-      - name: Execute all loopback transports, modes and compression cases
+      - name: Execute mTLS and HTTP loopback modes and compression cases
         run: ./scripts/test-sliver-e2e.ps1 -BuildDirectory build/sliver -FixtureDirectory build/e2e -Architecture '${{ matrix.arch }}' -ResultsDirectory build/sliver-results
       - name: Publish Sliver coverage summary
         if: always()

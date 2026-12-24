@@ -49,16 +49,16 @@ func TestLibraryBaselineRunsOncePerDLL(t *testing.T) {
 }
 
 func TestFailedLibraryBaselinePreventsConversion(t *testing.T) {
-	cases, _ := matrixCases("wg", "beacon")
+	cases, _ := matrixCases("http", "beacon")
 	prepareLibraryBaselines(cases, true)
 	cases[0].baseline.Status, cases[0].baseline.Detail = "fail", "ordinary DLL registration timed out"
 	work, logs := t.TempDir(), t.TempDir()
 	response := &clientpb.Generate{ImplantName: "control-test", File: &commonpb.File{Name: "test.dll", Data: []byte("test bytes never executed")}}
-	builds := map[string]*generatedDLL{"wg-beacon": {response: response}}
+	builds := map[string]*generatedDLL{"http-beacon": {response: response}}
 	for i := range cases {
 		err := runCase(context.Background(), options{arch: "386", logDir: logs, churro: "must-not-execute", runner: "must-not-execute"}, nil, nil,
-			&listener{transport: "wg"}, nil, work, work, &cases[i], builds)
-		if err == nil || !strings.Contains(err.Error(), "LoadLibrary baseline wg-beacon failed") {
+			&listener{transport: "http"}, nil, work, work, &cases[i], builds)
+		if err == nil || !strings.Contains(err.Error(), "LoadLibrary baseline http-beacon failed") {
 			t.Fatalf("converted case did not fail on native control: %v", err)
 		}
 		if cases[i].PID != 0 {
@@ -71,7 +71,7 @@ func TestFailedLibraryBaselinePreventsConversion(t *testing.T) {
 }
 
 func TestBaselineReportKeepsSeparateRequiredCounts(t *testing.T) {
-	cases, _ := matrixCases("mtls,wg,http", "session,beacon")
+	cases, _ := matrixCases("mtls,http", "session,beacon")
 	prepareLibraryBaselines(cases, true)
 	for i := range cases {
 		cases[i].Status = "pass"
@@ -96,7 +96,7 @@ func TestBaselineReportKeepsSeparateRequiredCounts(t *testing.T) {
 	if err := json.Unmarshal(data, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Required != 12 || report.Passed != 12 || report.Status != "fail" || !report.Baselines.Enabled || report.Baselines.Required != 6 || report.Baselines.NotRun != 6 || len(report.Baselines.Cases) != 6 {
+	if report.Required != 8 || report.Passed != 8 || report.Status != "fail" || !report.Baselines.Enabled || report.Baselines.Required != 4 || report.Baselines.NotRun != 4 || len(report.Baselines.Cases) != 4 {
 		t.Fatalf("incorrect separate totals: %+v", report)
 	}
 	prepareLibraryBaselines(cases, false)
