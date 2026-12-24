@@ -99,9 +99,12 @@ try {
     New-Item -ItemType Directory -Path $Temporary | Out-Null
     $env:TEMP = $Temporary
     $env:TMP = $Temporary
-    $Go = (Get-Command go -CommandType Application -ErrorAction Stop).Source
-    $Git = (Get-Command git -CommandType Application -ErrorAction Stop).Source
-    $Tar = (Get-Command tar -CommandType Application -ErrorAction Stop).Source
+    # Hosted runners can have several versions of a tool on PATH. Resolve the
+    # first executable, as normal command invocation does, rather than passing
+    # an array of paths to ProcessStartInfo or the call operator.
+    $Go = (Get-Command go -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $Git = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $Tar = (Get-Command tar -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $GoInformation = @(& $Go env GOVERSION GOHOSTOS GOHOSTARCH)
     if ($LASTEXITCODE -ne 0 -or $GoInformation.Count -ne 3) { throw 'Could not read the Go toolchain identity.' }
     if ($GoInformation[0] -cne "go$ExpectedGo" -or $GoInformation[1] -cne 'windows' -or $GoInformation[2] -cne $NativeArchitecture) {
