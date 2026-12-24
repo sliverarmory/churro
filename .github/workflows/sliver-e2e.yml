@@ -1,0 +1,77 @@
+name: Sliver Windows loopback E2E
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sliver:
+    name: Sliver ${{ matrix.arch }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, arch: '386'}
+          - {os: windows-2022, arch: amd64}
+          - {os: windows-2025, arch: '386'}
+          - {os: windows-2025, arch: amd64}
+          - {os: windows-11-arm, arch: arm64}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out pinned Sliver
+        uses: actions/checkout@v4
+        with:
+          repository: BishopFox/sliver
+          ref: 9c722840c7a5c792f0376434d2f2cc01313a9e3d
+          path: .cache/sliver
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: .cache/sliver/go.sum
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: build/e2e
+      - name: Verify exact cross-built artifacts
+        run: |
+          Get-Content build/e2e/SHA256SUMS | ForEach-Object {
+            $parts = $_ -split '\s+', 2
+            $file = Join-Path build/e2e $parts[1]
+            if ((Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -cne $parts[0]) {
+              throw "Checksum mismatch: $file"
+            }
+          }
+      - name: Build pinned native Sliver and test driver
+        run: ./scripts/build-sliver-e2e.ps1 -SliverDirectory .cache/sliver -BuildDirectory build/sliver
+      - name: Execute all loopback transports, modes and compression cases
+        run: ./scripts/test-sliver-e2e.ps1 -BuildDirectory build/sliver -FixtureDirectory build/e2e -Architecture '${{ matrix.arch }}' -ResultsDirectory build/sliver-results
+      - name: Publish Sliver coverage summary
+        if: always()
+        run: |
+          if (Test-Path build/sliver-results/coverage.md) {
+            Get-Content build/sliver-results/coverage.md | Add-Content $env:GITHUB_STEP_SUMMARY
+          } else {
+            'Sliver coverage report was not produced; this job is incomplete.' | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sliver-results-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            build/sliver-results/**/*.log
+            build/sliver-results/*.json
+            build/sliver-results/*.md
+            build/sliver/build-info.json
+            build/sliver/build-logs/*.log
+          if-no-files-found: warn
+          retention-days: 7

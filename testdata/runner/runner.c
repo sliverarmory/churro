@@ -61,6 +61,21 @@ static int failure(const char *what) {
 }
 
 int main(int argc, char **argv) {
+    /* Accept --wait before or after the existing argument forms. It only
+     * keeps a successfully returned payload alive; loader failures still exit.
+     * Long-running exports may never return, and the harness owns their timeout. */
+    int wait_on_success = 0;
+    int remaining = 1;
+    for (int i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--wait")) {
+            if (wait_on_success) return 2;
+            wait_on_success = 1;
+        } else {
+            argv[remaining++] = argv[i];
+        }
+    }
+    argc = remaining;
+    argv[argc] = NULL;
 #if defined(__i386__)
     puts("CHURRO_RUNNER_ARCH=386");
 #elif defined(__x86_64__)
@@ -70,6 +85,7 @@ int main(int argc, char **argv) {
 #else
 #error unsupported architecture
 #endif
+    if (fflush(stdout)) return 1;
     if (argc == 3 && !strcmp(argv[1], "--library")) {
         HMODULE module = LoadLibraryA(argv[2]);
         if (!module) return failure("LoadLibrary");
@@ -78,7 +94,9 @@ int main(int argc, char **argv) {
         entry();
         /* Go DLL runtimes own threads which outlive an exported function call. */
         puts("CHURRO_RUNNER_RETURNED=0");
-        return fflush(stdout) ? 1 : 0;
+        if (fflush(stdout)) return 1;
+        if (wait_on_success) Sleep(INFINITE);
+        return 0;
     }
     size_t offset = 0;
     const char *path = NULL;
@@ -91,7 +109,7 @@ int main(int argc, char **argv) {
         path = argv[3];
     }
     if (!path) {
-        fputs("usage: runner [--offset multiple-of-4] FILE.bin | --library FILE.dll\n", stderr);
+        fputs("usage: runner [--wait] [--offset multiple-of-4] FILE.bin | [--wait] --library FILE.dll\n", stderr);
         return 2;
     }
     FILE *file = fopen(path, "rb");
@@ -112,9 +130,10 @@ int main(int argc, char **argv) {
     PVOID handler = AddVectoredExceptionHandler(1, report_exception);
     if (!handler) return failure("AddVectoredExceptionHandler");
     uint32_t result = ((blob_entry)(base + offset))();
-    RemoveVectoredExceptionHandler(handler);
     printf("CHURRO_RUNNER_RETURNED=%lu\n", (unsigned long)result);
-    fflush(stdout);
+    int flush_failed = fflush(stdout);
+    if (!result && !flush_failed && wait_on_success) Sleep(INFINITE);
+    RemoveVectoredExceptionHandler(handler);
     VirtualFree(base, 0, MEM_RELEASE);
-    return result ? 1 : 0;
+    return result || flush_failed ? 1 : 0;
 }

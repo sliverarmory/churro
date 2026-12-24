@@ -167,9 +167,14 @@ jobs:
           name: cli
           path: build/cli/*
 
+  sliver:
+    name: Sliver loopback matrix
+    needs: fixtures
+    uses: ./.github/workflows/sliver-e2e.yml
+
   complete:
     if: always()
-    needs: [stage0, fixtures, windows, cli]
+    needs: [stage0, fixtures, windows, cli, sliver]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every architecture and Windows execution job
@@ -178,8 +183,10 @@ jobs:
           FIXTURES: ${{ needs.fixtures.result }}
           WINDOWS: ${{ needs.windows.result }}
           CLI: ${{ needs.cli.result }}
+          SLIVER: ${{ needs.sliver.result }}
         run: |
           test "$STAGE0" = success
           test "$FIXTURES" = success
           test "$WINDOWS" = success
           test "$CLI" = success
+          test "$SLIVER" = success

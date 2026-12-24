@@ -176,6 +176,44 @@ matrix. It configures Server 2022/2025 amd64 and WoW64 386 jobs plus native
 Windows 11 ARM64. Configuring this workflow is separate from observing a passing
 GitHub Actions run.
 
+### Sliver loopback tests
+
+The [Sliver workflow](.github/workflows/sliver-e2e.yml) runs the same five
+Windows/architecture combinations. Each job executes **12 cases**: mTLS,
+WireGuard, and HTTP, each in session and beacon mode, with raw and AP32 buffers.
+The ARM64 server, driver, and payload runner execute natively on Windows ARM64;
+386 payloads execute in a 386 runner under WoW64.
+
+The harness builds the Sliver revision in
+[`testdata/sliver/revision`](testdata/sliver/revision) using its vendored
+dependencies. Sliver generates native DLLs, which the **current Churro CLI**
+converts. Sliver's bundled shellcode converter is not used. All callbacks use
+loopback addresses. Operator, mTLS, and HTTP listeners bind to loopback; the
+pinned Sliver WireGuard implementation binds its UDP socket to all interfaces,
+even when its RPC request specifies loopback. Every case must register with the expected name,
+PID, OS, architecture, transport, and endpoint, then return the exact Ping
+nonce. Beacon cases require a completed task and decoded response; merely
+queuing a task does not pass.
+
+On Windows with PowerShell 7 and a checkout containing that pinned Sliver
+revision, use the matching `windows-ARCH` CI artifact as the fixture directory.
+For the locally built fixtures above, first record the two executable hashes:
+
+```powershell
+'churro.exe', 'runner.exe' | ForEach-Object {
+    '{0}  {1}' -f (Get-FileHash "build/e2e/amd64/$_" -Algorithm SHA256).Hash.ToLowerInvariant(), $_
+} | Set-Content build/e2e/amd64/SHA256SUMS
+./scripts/build-sliver-e2e.ps1 -SliverDirectory C:/src/sliver -BuildDirectory build/sliver
+./scripts/test-sliver-e2e.ps1 -BuildDirectory build/sliver -FixtureDirectory build/e2e/amd64 -Architecture amd64 -ResultsDirectory build/sliver-results
+```
+
+Build the server and driver on the native host architecture with Go 1.27.5.
+Compiler assets are pinned by Sliver, including Zig 0.17.1. Generated DLLs,
+buffers, credentials, and the test database live in temporary test state;
+published artifacts contain coverage, hashes, toolchain metadata, and diagnostic
+logs. Timeouts, crashes, missing responses, and unexecuted cases fail the job.
+The main CI gate requires every language and Sliver job to succeed.
+
 ## Loader status codes
 
 | Code | Meaning |
