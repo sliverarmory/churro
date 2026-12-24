@@ -104,7 +104,7 @@ function Set-ServerFixture([string]$SnapshotDirectory, [string]$ManifestPath, [s
     }
     $File = Join-Path $SnapshotDirectory $Patch.path
     $OriginalHash = (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($OriginalHash -cne $Patch.original_sha256) { throw 'Server fixture original source checksum mismatch.' }
+    if ($OriginalHash -cne $Patch.original_sha256) { throw "Server fixture original source checksum mismatch: got $OriginalHash, expected $($Patch.original_sha256)." }
     $UTF8 = [Text.UTF8Encoding]::new($false, $true)
     $Content = [IO.File]::ReadAllText($File, $UTF8)
     $Position = $Content.IndexOf($Patch.replace_from, [StringComparison]::Ordinal)
@@ -157,9 +157,10 @@ try {
     $ResolvedRevision = & $Git -C $Source rev-parse --verify "$Revision`^{commit}"
     if ($LASTEXITCODE -ne 0 -or $ResolvedRevision -cne $Revision) { throw 'The Sliver source does not contain the pinned commit.' }
     # Archive the committed tree only: dirty files and generated local assets in
-    # a supplied checkout are never read, copied, or changed.
+    # a supplied checkout are never read, copied, or changed. Git archive applies
+    # core.autocrlf, so pin LF without changing the source checkout's Git config.
     $Archive = Join-Path $Work 'source.tar'
-    Invoke-BuildCommand 'git-archive' $Git @('-C', $Source, 'archive', '--format=tar', '--output', $Archive, $Revision) $Work
+    Invoke-BuildCommand 'git-archive' $Git @('-C', $Source, '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', '--format=tar', '--output', $Archive, $Revision) $Work
     Invoke-BuildCommand 'extract-source' $Tar @('-xf', $Archive, '-C', $Snapshot) $Work
     Remove-Item -LiteralPath $Archive -Force
     $Constants = Get-Content -LiteralPath (Join-Path $Snapshot 'util/assets/constants.go') -Raw
