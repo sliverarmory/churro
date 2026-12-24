@@ -610,6 +610,9 @@ func emulateARM64(memory []byte) error {
 			dmb++
 		case instruction == 0xd5033b9f:
 			dsb++
+			for offset := uint64(DecoderSize); offset < regs[0]-base; offset += 4 {
+				invalidated[offset] = true
+			}
 		case instruction == 0xd5033fdf:
 			isb++
 		case instruction&0xfffffc1f == 0xd61f0000:
