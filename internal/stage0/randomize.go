@@ -7,10 +7,10 @@ import (
 	"io"
 )
 
-const DecoderSize = 256
+const DecoderSize = 4096
 
 const (
-	randomizedDescriptorSize = 168
+	randomizedDescriptorSize = 480
 	descriptorHashIVOffset   = 32
 	descriptorKeyOffset      = 40
 	descriptorCounterOffset  = 56
@@ -32,10 +32,16 @@ var descriptorAPINames = [...]string{
 	"FlushInstructionCache",
 	"RtlAddFunctionTable",
 	"RtlDeleteFunctionTable",
+	"NtCreateSection",
+	"NtMapViewOfSection",
+	"NtUnmapViewOfSection",
+	"CreateFileW",
+	"CloseHandle",
+	"NtProtectVirtualMemory",
 }
 
-// PatchHashes writes the hash IV and all eleven ordered name hashes into config.
-// config must begin at the trailing 168-byte descriptor; all other fields are
+// PatchHashes writes the hash IV and all seventeen ordered name hashes into config.
+// config must begin at the trailing 480-byte descriptor; all other fields are
 // left unchanged. An IV of zero is useful for non-randomized loader images.
 func PatchHashes(config []byte, iv uint64) error {
 	if len(config) < randomizedDescriptorSize {
@@ -92,6 +98,8 @@ func Randomize(arch string, loader, payload []byte, entropy io.Reader) ([]byte, 
 	if err := buildDecoder(arch, out[:DecoderSize], len(loader), loaderKey); err != nil {
 		return nil, err
 	}
+	binary.LittleEndian.PutUint32(out[244:], uint32(DecoderSize+len(loader)))
+	copy(out[252:256], []byte{'C', 'R', '0', '2'})
 
 	loaderOut := out[DecoderSize : DecoderSize+len(loader)]
 	payloadOut := out[DecoderSize+len(loader):]

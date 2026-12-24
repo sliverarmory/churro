@@ -65,7 +65,7 @@ func TestEmbeddedLayoutAndProvenance(t *testing.T) {
 				t.Fatal("empty executable image")
 			}
 			header := data[len(data)-ConfigSize:]
-			if string(header[:8]) != "CHURRO01" || binary.LittleEndian.Uint32(header[8:]) != 2 || !bytes.Equal(header[12:], make([]byte, 156)) {
+			if string(header[:8]) != "CHURRO01" || binary.LittleEndian.Uint32(header[8:]) != 2 || !bytes.Equal(header[12:], make([]byte, 468)) {
 				t.Fatal("invalid trailing config")
 			}
 			info, ok := m.Blobs["stage0_windows_"+arch+".bin"]

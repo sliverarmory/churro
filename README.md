@@ -49,7 +49,7 @@ readable executable allocation, flush the instruction cache, and call its
 beginning. ARM64 requires instruction alignment (4 bytes); the buffer need not
 be page-aligned. The included runner allocates RW memory and changes it to RX
 before calling it. `--randomize` encrypts the payload and original loader,
-patches keyed bootstrap hashes, and prepends a polymorphic 256-byte decoder.
+patches keyed bootstrap hashes, and prepends a polymorphic 4096-byte decoder.
 Randomized buffers decode in place and require RWX (`runner --rwx`). A nonzero
 `--seed` is reproducible; without it, randomization uses `crypto/rand`. External
 shellcode encoders can replace the static encryption layer when they encode the
@@ -61,6 +61,19 @@ the export. There is no unload API. The original buffer can be released after
 the entry returns, as demonstrated by the runner. Successful initialization
 wipes and releases the module-tracking array and AP32 staging copy before calling
 the export, so long-running exports do not retain those scratch allocations.
+
+By default the final image uses a page-file-backed section (`MEM_MAPPED`).
+`--decoy-path` instead uses a native PE file for a `SEC_IMAGE` mapping
+(`MEM_IMAGE`), with optional decoy-header substitution. The decoy's mapped image
+must be at least the payload's `SizeOfImage`. `--native-path` loads the actual DLL
+through Windows' native loader, providing normal PEB registration, TLS,
+`DllMain`, and loader-managed unwind behavior; it requires the DLL file at that
+runtime path. The two path options are mutually exclusive.
+
+`--header-overwrite` zeroes mapped headers or replaces them with saved decoy
+headers. Payloads that inspect their own headers may require preserve mode.
+Plain executions use loader RX plus payload R pages; randomized executions begin
+with RWX for in-place decoding and transition to the same RX/R layout.
 
 ## Compatibility and limitations
 
@@ -92,9 +105,10 @@ This is not a claim that every version has been executed. See
   fail Churro conversion in both compression modes.
   This limitation is about the TLS model, not the source language; other Rust
   targets may already use dynamic TLS.
-- The mapped DLL is not registered as an ordinary Windows loader module.
+- Section-backed mappings are not registered as ordinary Windows loader modules.
   Self-discovery through module lists, resources located by module name,
-  loader notifications, and unloading through `FreeLibrary` are unsupported.
+  loader notifications, and unloading through `FreeLibrary` are unsupported
+  unless `--native-path` is used.
 - 64-bit payload unwind tables are registered. Exceptions must not unwind
   through the freestanding loader into the calling host. On 386, no custom
   exception/SafeSEH registration is provided.
@@ -190,9 +204,9 @@ GitHub Actions run.
 ### Sliver loopback tests
 
 The [Sliver workflow](.github/workflows/sliver-e2e.yml) runs the same five
-Windows/architecture combinations. Each job executes **16 cases**: mTLS and
-HTTP, each in session and beacon mode, with raw and AP32 buffers, each with and
-without randomization.
+Windows/architecture combinations. Each job executes **28 cases**: mTLS and
+HTTP, each in session and beacon mode, with raw/AP32, randomized, header-overwrite,
+decoy, and native-loader profiles.
 Four additional ordinary `LoadLibrary` controls run each generated DLL before
 conversion, using the same registration and Ping requirements. Controls and
 converted cases are reported separately, and both must pass.

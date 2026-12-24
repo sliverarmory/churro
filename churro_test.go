@@ -55,7 +55,7 @@ func TestDLLToShellcode(t *testing.T) {
 						t.Errorf("%s = %#x; want %#x", field.name, v, field.want)
 					}
 				}
-				for i := 0; i < 11; i++ {
+				for i := 0; i < 17; i++ {
 					if binary.LittleEndian.Uint64(h[80+i*8:]) == 0 {
 						t.Errorf("bootstrap hash %d was not patched", i)
 					}
@@ -130,6 +130,47 @@ func TestDLLToShellcodeRandomized(t *testing.T) {
 	f := newTestDLL("amd64")
 	if out, err := DLLToShellcode(f.b, Options{Seed: 1}); err == nil || out != nil {
 		t.Fatal("seed without randomization was accepted")
+	}
+}
+
+func TestDLLToShellcodeRuntimeProfiles(t *testing.T) {
+	f := newTestDLL("amd64")
+	loader, err := stage0.Blob("amd64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		options Options
+		flags   uint32
+		path    string
+	}{
+		{"headers", Options{HeaderOverwrite: true}, 4, ""},
+		{"decoy", Options{DecoyPath: `C:\Windows\System32\mshtml.dll`, HeaderOverwrite: true}, 12, `C:\Windows\System32\mshtml.dll`},
+		{"native", Options{NativePath: `C:\fixtures\library.dll`}, 16, `C:\fixtures\library.dll`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := DLLToShellcode(f.b, tc.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			header := out[len(loader)-stage0.ConfigSize : len(loader)]
+			if got := binary.LittleEndian.Uint32(header[12:]); got != tc.flags {
+				t.Fatalf("flags = %#x, want %#x", got, tc.flags)
+			}
+			if got := string(header[216 : 216+len(tc.path)]); got != tc.path {
+				t.Fatalf("path = %q, want %q", got, tc.path)
+			}
+		})
+	}
+	for _, options := range []Options{
+		{DecoyPath: `C:\Windows\System32\mshtml.dll`, NativePath: `C:\fixtures\library.dll`},
+		{DecoyPath: "bad\x00path"},
+		{NativePath: strings.Repeat("x", 260)},
+	} {
+		if out, err := DLLToShellcode(f.b, options); err == nil || out != nil {
+			t.Errorf("invalid runtime options %+v produced output", options)
+		}
 	}
 }
 

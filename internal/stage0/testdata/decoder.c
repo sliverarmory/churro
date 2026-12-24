@@ -20,6 +20,12 @@ int main(int argc, char **argv) {
     for (u32 i = 0; i < 16; ++i) { ctr_key[i] = (u8)i; initial[i] = (u8)(0xf0 + i); encrypted[i] = (u8)i; }
     payload_crypt(ctr_key, initial, encrypted, 16);
     for (u32 i = 0; i < 16; ++i) if (encrypted[i] != ctr_expected[i]) return 5;
+    u8 accented[2] = {0xc3, 0xa9}, emoji[4] = {0xf0, 0x9f, 0x98, 0x80}, overlong[2] = {0xc0, 0xaf};
+    u16 wide[8];
+    u32 units;
+    if (!utf16_from_utf8(accented, 2, wide, 8, &units) || units != 1 || wide[0] != 0x00e9) return 6;
+    if (!utf16_from_utf8(emoji, 4, wide, 8, &units) || units != 2 || wide[0] != 0xd83d || wide[1] != 0xde00) return 7;
+    if (utf16_from_utf8(overlong, 2, wide, 8, &units)) return 8;
     if (name_hash((const u8 *)"kernel32.dll", 1, 0x0123456789ABCDEFULL) != 0xB1D0E524F687A839ULL) return 4;
     return 0;
   }
