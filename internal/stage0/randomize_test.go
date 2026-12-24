@@ -602,12 +602,10 @@ func emulateARM64(memory []byte) error {
 				return err
 			}
 			cleaned[offset] = true
-		case instruction&0xffffffe0 == 0xd50b7520:
-			offset, err := address(regs[instruction&31])
-			if err != nil {
-				return err
+		case instruction == 0xd50b711f:
+			for offset := uint64(DecoderSize); offset < regs[0]-base; offset += 4 {
+				invalidated[offset] = true
 			}
-			invalidated[offset] = true
 		case instruction == 0xd5033bbf:
 			dmb++
 		case instruction == 0xd5033b9f:

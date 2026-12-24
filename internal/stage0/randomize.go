@@ -402,11 +402,10 @@ func decoderARM64(loaderSize, keySize int, choices decoderChoices) ([]byte, erro
 	mark("cache")
 	emit(0xd50b7b26)
 	emit(0xd5033bbf)
-	emit(0xd50b7526)
-	emit(0xd5033bbf)
 	emit(arm64AddImmediate(6, 6, 4))
 	emit(0xeb0000df)
 	branch("bcond", "cache", 3)
+	emit(0xd50b711f)
 	emit(0xd5033b9f)
 	emit(0xd5033fdf)
 	if choices.directBranch {
