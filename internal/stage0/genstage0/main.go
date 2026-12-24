@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -90,7 +91,10 @@ func generate(zig, src, out, versionFile string) error {
 			"-fno-asynchronous-unwind-tables", "-fno-unwind-tables", "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden",
 			"-Wall", "-Wextra", "-Werror", "-o", objectPath, filepath.Join(src, "stage0.c")}
 		if target.arch == "arm64" {
-			args = append(args, "-mcmodel=tiny", "-ffixed-x18")
+			// Zig appends its CPU features after clang's -ffixed-x18 handling.
+			// Without the explicit feature, a later -reserve-x18 silently cancels
+			// +reserve-x18 and the register allocator overwrites Windows' TEB.
+			args = append(args, "-mcmodel=tiny", "-ffixed-x18", "-mcpu=generic+reserve_x18")
 		} else {
 			args = append(args, "-mno-red-zone")
 		}
@@ -101,6 +105,35 @@ func generate(zig, src, out, versionFile string) error {
 		}
 		if err := verifyPIC(objectPath, target.machine); err != nil {
 			return fmt.Errorf("PIC Windows/%s: %w", target.arch, err)
+		}
+		if target.arch == "arm64" {
+			// Audit actual generated instructions, not just the command-line
+			// intention. This catches target-feature overrides in Zig/LLVM.
+			assemblyPath := filepath.Join(tmp, "arm64.s")
+			assemblyArgs := append([]string(nil), args...)
+			for i, arg := range assemblyArgs {
+				if arg == "-c" {
+					assemblyArgs[i] = "-S"
+				}
+				if arg == objectPath {
+					assemblyArgs[i] = assemblyPath
+				}
+			}
+			// zig cc internally adds -c even for -S; suppress that driver's
+			// unused-argument warning without suppressing other diagnostics.
+			assemblyArgs = append(assemblyArgs, "-Wno-unused-command-line-argument")
+			cmd = exec.Command(zig, assemblyArgs...)
+			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			if err := cmd.Run(); err != nil {
+				return fmt.Errorf("audit ARM64 assembly: %w", err)
+			}
+			assembly, err := os.ReadFile(assemblyPath)
+			if err != nil {
+				return err
+			}
+			if err := verifyARM64PlatformRegister(string(assembly)); err != nil {
+				return err
+			}
 		}
 		cmd = exec.Command(zig, "cc", "-target", target.triple, "-nostdlib", "-static", "-g",
 			"-Wl,--build-id=none", "-Wl,--no-undefined", "-Wl,--gc-sections", "-Wl,-no-pie", "-Wl,-e,churro_start",
@@ -131,6 +164,30 @@ func generate(zig, src, out, versionFile string) error {
 		if err := os.WriteFile(filepath.Join(out, name), data, 0o644); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// Windows owns x18 (including its w18 alias). The only permissible reference is
+// the explicit TEB->PEB read. Register mentions in comments/debug directives do
+// not represent instructions. Requiring the read also detects an empty audit.
+func verifyARM64PlatformRegister(assembly string) error {
+	register := regexp.MustCompile(`\b[wx]18\b`)
+	pebRead := regexp.MustCompile(`^ldr\s+x([0-9]+),\s*\[x18,\s*#(?:96|0x60)\]$`)
+	reads := 0
+	for number, line := range strings.Split(assembly, "\n") {
+		line = strings.TrimSpace(strings.SplitN(line, "//", 2)[0])
+		if line == "" || strings.HasPrefix(line, ".") || !register.MatchString(line) {
+			continue
+		}
+		match := pebRead.FindStringSubmatch(line)
+		if match == nil || match[1] == "18" {
+			return fmt.Errorf("ARM64 compiler used Windows' x18 platform register at assembly line %d: %s", number+1, line)
+		}
+		reads++
+	}
+	if reads == 0 {
+		return fmt.Errorf("ARM64 assembly contains no TEB/PEB platform-register read")
 	}
 	return nil
 }

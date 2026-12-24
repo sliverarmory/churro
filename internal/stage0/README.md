@@ -14,8 +14,13 @@ Compilation and static linking are separate because Zig's static linking mode
 can otherwise disable PIC code generation. The generator rejects non-relative
 object relocations, unresolved symbols, final dynamic relocations, and allocated
 sections outside the extracted image. The amd64 compiler disables the SysV red
-zone; 386 realigns the incoming stack; ARM64 reserves x18 for Windows and uses
-the tiny code model to avoid page-alignment-dependent ADRP references.
+zone; 386 realigns the incoming stack; ARM64 reserves x18 for Windows using
+Zig's explicit `-mcpu=generic+reserve_x18` feature as well as `-ffixed-x18`, and
+uses the tiny code model to avoid page-alignment-dependent ADRP references.
+Zig 0.17.1's default CPU features override `-ffixed-x18` alone. The generator
+audits the actual ARM64 compiler assembly and rejects every x18/w18 reference
+except the explicit TEB-to-PEB load, so a compiler flag override cannot silently
+produce a loader that corrupts Windows' platform register.
 
 The image entry is at byte zero. Call it as `uint32_t(void)` using the Windows C
 ABI (`cdecl` on 386). No page alignment relative to the first instruction is

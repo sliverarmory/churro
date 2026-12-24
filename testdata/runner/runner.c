@@ -7,6 +7,54 @@
 typedef uint32_t (__cdecl *blob_entry)(void);
 typedef void (__cdecl *library_entry)(void);
 
+static uintptr_t active_blob;
+static size_t active_blob_size;
+static HANDLE diagnostic_output;
+
+/* Keep the exception path allocation-free and leave the exception unhandled.
+ * CI must retain the actual crash status, while recording an address that can
+ * be matched against the generated loader's disassembly. */
+static char *append_hex(char *out, const char *label, uintptr_t value) {
+    while (*label) *out++ = *label++;
+    *out++ = '0'; *out++ = 'x';
+    for (int shift = (int)(sizeof(value) * 8) - 4; shift >= 0; shift -= 4) {
+        unsigned digit = (unsigned)((value >> shift) & 15);
+        *out++ = (char)(digit < 10 ? '0' + digit : 'a' + digit - 10);
+    }
+    return out;
+}
+
+static LONG CALLBACK report_exception(EXCEPTION_POINTERS *exception) {
+    DWORD code = exception->ExceptionRecord->ExceptionCode;
+    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION &&
+        code != EXCEPTION_DATATYPE_MISALIGNMENT) return EXCEPTION_CONTINUE_SEARCH;
+    char line[768], *end = line;
+    uintptr_t pc = (uintptr_t)exception->ExceptionRecord->ExceptionAddress;
+    end = append_hex(end, "CHURRO_EXCEPTION code=", code);
+    end = append_hex(end, " pc=", pc);
+    end = append_hex(end, " blob=", active_blob);
+    if (pc >= active_blob && pc - active_blob < active_blob_size)
+        end = append_hex(end, " blob_offset=", pc - active_blob);
+    if (exception->ExceptionRecord->NumberParameters >= 2) {
+        end = append_hex(end, " access=", exception->ExceptionRecord->ExceptionInformation[0]);
+        end = append_hex(end, " address=", exception->ExceptionRecord->ExceptionInformation[1]);
+    }
+#if defined(__aarch64__)
+    for (unsigned reg = 0; reg < 4; ++reg) {
+        char label[] = " x0=";
+        label[2] = (char)('0' + reg);
+        end = append_hex(end, label, (uintptr_t)exception->ContextRecord->X[reg]);
+    }
+    end = append_hex(end, " x18=", (uintptr_t)exception->ContextRecord->X[18]);
+    end = append_hex(end, " lr=", (uintptr_t)exception->ContextRecord->Lr);
+    end = append_hex(end, " sp=", (uintptr_t)exception->ContextRecord->Sp);
+#endif
+    *end++ = '\n';
+    DWORD written;
+    WriteFile(diagnostic_output, line, (DWORD)(end - line), &written, NULL);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 static int failure(const char *what) {
     fprintf(stderr, "%s failed (Windows error %lu)\n", what, GetLastError());
     return 1;
@@ -58,7 +106,13 @@ int main(int argc, char **argv) {
     DWORD previous;
     if (!VirtualProtect(base, allocation, PAGE_EXECUTE_READ, &previous)) return failure("VirtualProtect");
     if (!FlushInstructionCache(GetCurrentProcess(), base, allocation)) return failure("FlushInstructionCache");
+    active_blob = (uintptr_t)(base + offset);
+    active_blob_size = (size_t)length;
+    diagnostic_output = GetStdHandle(STD_ERROR_HANDLE);
+    PVOID handler = AddVectoredExceptionHandler(1, report_exception);
+    if (!handler) return failure("AddVectoredExceptionHandler");
     uint32_t result = ((blob_entry)(base + offset))();
+    RemoveVectoredExceptionHandler(handler);
     printf("CHURRO_RUNNER_RETURNED=%lu\n", (unsigned long)result);
     fflush(stdout);
     VirtualFree(base, 0, MEM_RELEASE);

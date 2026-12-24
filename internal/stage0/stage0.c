@@ -165,7 +165,12 @@ static void *get_peb(void) {
 #elif defined(__i386__)
   __asm__ volatile("movl %%fs:0x30,%0" : "=r"(p));
 #else
-  __asm__ volatile("ldr %0, [x18, #0x60]" : "=r"(p));
+  /* Bind the platform register as an explicit input, without assigning to it.
+   * The generator also reserves x18 in Zig's CPU feature set; -ffixed-x18
+   * alone is overridden by Zig 0.17.1's default -reserve-x18 target feature. */
+  register uptr teb __asm__("x18");
+  __asm__ volatile("" : "=r"(teb));
+  __asm__ volatile("ldr %0, [%1, #0x60]" : "=&r"(p) : "r"(teb) : "memory");
 #endif
   return p;
 }
