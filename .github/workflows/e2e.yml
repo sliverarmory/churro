@@ -1,0 +1,185 @@
+name: Windows E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stage0:
+    name: Generate once and test Go API
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install pinned Zig
+        run: |
+          bash scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+      - name: Regenerate every loader and verify committed bytes
+        run: |
+          make generate
+          git diff --exit-code -- internal/stage0
+          cd internal/stage0
+          sha256sum stage0_windows_*.bin > SHA256SUMS
+      - run: make test
+      - name: Go race detector and malformed-input fuzzing
+        run: |
+          go test -race ./...
+          go test -run '^$' -fuzz '^FuzzDLLToShellcode$' -fuzztime=30s .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage0
+          path: |
+            internal/stage0/stage0_windows_*.bin
+            internal/stage0/provenance.json
+            internal/stage0/SHA256SUMS
+          if-no-files-found: error
+
+  fixtures:
+    name: Cross-build Windows ${{ matrix.arch }} libraries
+    needs: stage0
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [386, amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage0
+          path: internal/stage0
+      - name: Verify shared loader artifact
+        working-directory: internal/stage0
+        run: sha256sum --check SHA256SUMS
+      - name: Install pinned compilers
+        run: |
+          bash scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+          rustup toolchain install 1.100.1 --profile minimal --component rust-src
+          rustup target add --toolchain 1.100.1 i686-pc-windows-gnullvm x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm
+      - name: Build C, Go, Rust and runner
+        env:
+          RUSTUP_TOOLCHAIN: 1.100.1
+        run: |
+          bash scripts/build-e2e.sh '${{ matrix.arch }}' build/e2e
+          CGO_ENABLED=0 GOOS=windows GOARCH='${{ matrix.arch }}' go build -trimpath -o build/e2e/churro.exe ./cli
+          cd build/e2e
+          sha256sum churro.exe runner.exe c.dll c-fail-init.dll go.dll rust.dll rust-static-tls.dll toolchains.txt > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: |
+            build/e2e/*.exe
+            build/e2e/*.dll
+            build/e2e/toolchains.txt
+            build/e2e/SHA256SUMS
+          if-no-files-found: error
+
+  windows:
+    name: Execute ${{ matrix.arch }} on ${{ matrix.os }}
+    needs: fixtures
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, arch: '386'}
+          - {os: windows-2022, arch: amd64}
+          - {os: windows-2025, arch: '386'}
+          - {os: windows-2025, arch: amd64}
+          - {os: windows-11-arm, arch: arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: build/e2e
+      - name: Verify exact cross-built artifacts
+        shell: pwsh
+        run: |
+          Get-Content build/e2e/SHA256SUMS | ForEach-Object {
+            $parts = $_ -split '\s+', 2
+            $file = Join-Path build/e2e $parts[1]
+            if ((Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -cne $parts[0]) {
+              throw "Checksum mismatch: $file"
+            }
+          }
+      - name: Execute complete language matrix
+        shell: pwsh
+        run: ./testdata/e2e/run.ps1 -BuildDirectory build/e2e -Architecture '${{ matrix.arch }}' -ResultsDirectory build/results
+      - name: Publish coverage summary
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path build/results/coverage.md) {
+            Get-Content build/results/coverage.md | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            build/results/*.log
+            build/results/*.json
+            build/results/*.md
+            build/e2e/toolchains.txt
+
+  cli:
+    name: CLI cross-builds (no cgo)
+    needs: stage0
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage0
+          path: internal/stage0
+      - name: Verify and build portable CLI
+        run: |
+          (cd internal/stage0 && sha256sum --check SHA256SUMS)
+          mkdir -p build/cli
+          for target in linux/386 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/386 windows/amd64 windows/arm64; do
+            os=${target%/*}; arch=${target#*/}; ext=''
+            if [ "$os" = windows ]; then ext=.exe; fi
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -o "build/cli/churro-$os-$arch$ext" ./cli
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: build/cli/*
+
+  complete:
+    if: always()
+    needs: [stage0, fixtures, windows, cli]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every architecture and Windows execution job
+        env:
+          STAGE0: ${{ needs.stage0.result }}
+          FIXTURES: ${{ needs.fixtures.result }}
+          WINDOWS: ${{ needs.windows.result }}
+          CLI: ${{ needs.cli.result }}
+        run: |
+          test "$STAGE0" = success
+          test "$FIXTURES" = success
+          test "$WINDOWS" = success
+          test "$CLI" = success

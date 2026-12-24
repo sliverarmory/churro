@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "compiler": "zig 0.17.1",
+  "sources": {
+    "genstage0/main.go": "b3a2762a152096ef7c3aa63e90ab02cf2d1cec638b810f1f7fe47bcb41b70759",
+    "linker.ld": "c42cc2ba74714fb44d7e615eb9bcb3048deb73f275759a6ba4d16e9c0bc11e4d",
+    "stage0.c": "8f5f7397754eea96d6b4cffc3f6040efb7160f0cf065ade9ed47f582187b6718"
+  },
+  "blobs": {
+    "stage0_windows_386.bin": {
+      "architecture": "386",
+      "size": 6496,
+      "sha256": "d63d827be76d3d4c9ec39caaad55eb1b188295fc6a67b84e993e923c7dfec9fc"
+    },
+    "stage0_windows_amd64.bin": {
+      "architecture": "amd64",
+      "size": 7433,
+      "sha256": "aae7f561272c23f3608512152bbefd76609133b642cfe6151f6ef3cc5121ae0e"
+    },
+    "stage0_windows_arm64.bin": {
+      "architecture": "arm64",
+      "size": 7099,
+      "sha256": "92b52f31ab39c9f9eec734c45df567c4abd15b78887ef0e767b60485a3448222"
+    }
+  }
+}

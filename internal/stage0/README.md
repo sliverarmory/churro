@@ -1,0 +1,89 @@
+# Embedded Windows loader
+
+`stage0.c` is compiled once per target by `genstage0`. The checked-in images are
+build inputs; a normal Go consumer does not need Zig or cgo. Regenerate them from
+the repository root with `go generate ./...` using the exact `.zig-version` pin.
+Commit the C source, generated binaries, `SHA256SUMS`, and `provenance.json`
+together. The provenance records hashes of the C source, linker script,
+generator, and each emitted architecture without machine-specific paths or
+timestamps.
+
+The ELF compilation target provides position-independent code while explicit C
+attributes preserve the Windows ABI for the entrypoint, exports, and OS calls.
+Compilation and static linking are separate because Zig's static linking mode
+can otherwise disable PIC code generation. The generator rejects non-relative
+object relocations, unresolved symbols, final dynamic relocations, and allocated
+sections outside the extracted image. The amd64 compiler disables the SysV red
+zone; 386 realigns the incoming stack; ARM64 reserves x18 for Windows and uses
+the tiny code model to avoid page-alignment-dependent ADRP references.
+
+The image entry is at byte zero. Call it as `uint32_t(void)` using the Windows C
+ABI (`cdecl` on 386). No page alignment relative to the first instruction is
+required. The final 32 bytes are little-endian configuration:
+
+| Offset | Size | Value |
+| --- | --- | --- |
+| 0 | 8 | `CHURRO01` |
+| 8 | 4 | Version `1` |
+| 12 | 4 | Flags: bit 0 selects AP32; other bits are rejected |
+| 16 | 4 | Appended payload length |
+| 20 | 4 | Uncompressed DLL length |
+| 24 | 4 | Validated named-export RVA |
+| 28 | 4 | Reserved, zero |
+
+Raw DLL or AP32 bytes immediately follow the descriptor. AP32 decoding checks
+both CRCs, input bounds, gamma overflows, match-window bounds, and exact output
+length. The decoder follows the token semantics of Malasada/Beignet's Go
+`internal/aplib/depack.go`; no proprietary compressor is included.
+The appended bytes are addressed through an incomplete external array whose
+symbol is placed at the image end by the linker. Computing them by stepping
+past the fixed-size C descriptor is invalid for compiler optimization purposes;
+LLVM can otherwise remove the decoder based on an out-of-bounds read. The
+generator verifies the payload symbol's location along with the descriptor.
+
+The loader finds ntdll through the current process's PEB and resolves its loader
+APIs. Imports use Windows' own `LdrLoadDll`/`LdrGetProcedureAddress`, including
+forwarded names and ordinals. Image memory is initially writable, relocations
+and imports are applied, and section access permissions replace that initial
+mapping. `FlushInstructionCache` precedes execution. Requested writable and
+executable sections retain both permissions. Payload unwind metadata is
+registered on amd64/arm64 before TLS callbacks and `DllMain` run. The selected
+`void(void)` export then runs on the calling thread.
+
+Return codes are stable:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | DLL initialization succeeded and the export returned |
+| 1 | Invalid descriptor |
+| 2 | Required OS module/API could not be resolved |
+| 3 | Unsupported or malformed PE |
+| 4 | Allocation failed |
+| 5 | Invalid or unsupported relocation |
+| 6 | Dependency or import resolution failed |
+| 7 | Memory protection or instruction-cache flush failed |
+| 8 | Unwind-table registration failed |
+| 9 | Invalid TLS callback table |
+| 10 | `DllMain` returned false |
+| 11 | Export or entrypoint is outside executable sections |
+| 12 | AP32 decoding or checksum failed |
+
+Successfully initialized images, dependencies, and unwind registrations remain
+resident because language runtimes can keep threads/callbacks after their
+export returns. Failed loads release acquired dependencies, allocation, and
+unwind registration. There is no unload API or automatic process-detach call.
+
+TLS support is limited to process-attach callbacks. This loader does not
+allocate compiler static TLS slots, enroll the image in Windows' loader lists,
+or send thread-attach/thread-detach callbacks. Root-package validation rejects
+nontrivial TLS templates, but a zero template alone cannot prove that code has
+no static TLS accesses. Language fixtures therefore explicitly exercise the
+documented supported build configuration. Payload exceptions must be handled
+inside the payload; the raw loader itself has no Windows unwind registration.
+The public converter rejects executables, managed DLLs, hybrid ARM64 images,
+and delay-import DLLs. It accepts ordinary native DLLs only.
+
+`stage0_test.go` verifies blob layout, source provenance, and copy isolation.
+When pinned Zig is available, it also compiles the exact C decoder for the host
+and tests Go-compressor compatibility plus malformed streams. Native Windows
+execution remains the responsibility of the repository's E2E suite.

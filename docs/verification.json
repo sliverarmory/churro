@@ -1,0 +1,999 @@
+{
+  "verified_utc": "2026-12-24",
+  "stage0": {
+    "version": 1,
+    "compiler": "zig 0.17.1",
+    "sources": {
+      "genstage0/main.go": "b3a2762a152096ef7c3aa63e90ab02cf2d1cec638b810f1f7fe47bcb41b70759",
+      "linker.ld": "c42cc2ba74714fb44d7e615eb9bcb3048deb73f275759a6ba4d16e9c0bc11e4d",
+      "stage0.c": "8f5f7397754eea96d6b4cffc3f6040efb7160f0cf065ade9ed47f582187b6718"
+    },
+    "blobs": {
+      "stage0_windows_386.bin": {
+        "architecture": "386",
+        "size": 6496,
+        "sha256": "d63d827be76d3d4c9ec39caaad55eb1b188295fc6a67b84e993e923c7dfec9fc"
+      },
+      "stage0_windows_amd64.bin": {
+        "architecture": "amd64",
+        "size": 7433,
+        "sha256": "aae7f561272c23f3608512152bbefd76609133b642cfe6151f6ef3cc5121ae0e"
+      },
+      "stage0_windows_arm64.bin": {
+        "architecture": "arm64",
+        "size": 7099,
+        "sha256": "92b52f31ab39c9f9eec734c45df567c4abd15b78887ef0e767b60485a3448222"
+      }
+    }
+  },
+  "windows_runs": [
+    {
+      "environment": {
+        "caption": "Microsoft Windows Server 2016 Standard Evaluation",
+        "version": "10.0.14393",
+        "build": "14393",
+        "osArchitecture": "64-bit",
+        "testArchitecture": "386",
+        "powershell": "5.1.14393.693",
+        "startedUTC": "2026-12-24T04:11:40.4228923Z"
+      },
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "hashes": {
+        "churro.exe": "ab97481fda1eb5b4616ba6bff7339f2084530858e48278167ff92cfcbfd979b6",
+        "runner.exe": "a2f289bda9f42d6ce6180ba52fd5979a39626f662af2abc71ca7937fb3609a2d",
+        "c.dll": "7e77639ad078cbf1ad9fa154fa2a51bf32e1929d4748d663ac73b820f62a7add",
+        "rust.dll": "8db18f14f0171b6fe5454028efa12a415ca9ed2828ca50c1f378927faa0b8eed",
+        "go.dll": "8985608c7685f9ecef38c6e918d1a0f9eefed3e45c9b211e27416c834f3c1ba1",
+        "c-raw.bin": "245a84ce8e8204e766ef260b656bd7287126395cacedc07b88ed5601f3dad26f",
+        "c-aplib.bin": "5bfaba527505555901da657f49a2200af8d4ca32d34ee9073689781329c16d17",
+        "rust-raw.bin": "99857ac05d528679029bac34dce4afb1cd1514129a2d26397d862a4ccd573b5d",
+        "rust-aplib.bin": "bd43e3a8330e0415294a59713d874bc62990f34f5f035ad77fffc6f12c5ed418",
+        "go-raw.bin": "5a0b59a56e9bda39687261476daf15436d2018b84bcc9b9eba8688acd51e34bf",
+        "go-aplib.bin": "06a01b75d4fcd2611cf00ef8d5154fca7960c375692dfb18dd46e2af69e7f98d",
+        "c-fail-init.dll": "ec2e43cdade7b89099c13f02f83b320b6836cf87a8016a2f60db30946ee36c47",
+        "reject-config.bin": "8bdd20f4186fdacfe4670097d805213ce29921de21b2aa43414dcadd7176353a",
+        "reject-aplib-crc.bin": "9c3d71fa3b891b9dcb83c3d6e4cde271856b86bb10d06c3b6cc00fff5f55751a",
+        "reject-dllmain.bin": "b080c624f1feab38ba040f0ca4d89f4028a46ef97c7e84fe71b22fde528a09d7",
+        "rust-static-tls.dll": "a215d8f719f83a60688e97b7dc657ef2941024cfb8023fbdd16ef209e9e30caa"
+      },
+      "cases": [
+        {
+          "name": "c-baseline",
+          "language": "c",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 50,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset0",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 26,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset16",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 27,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset0",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 42,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset16",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 39,
+          "error": null
+        },
+        {
+          "name": "rust-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 131,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset0",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 123,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset16",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 128,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset0",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 146,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset16",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 145,
+          "error": null
+        },
+        {
+          "name": "go-baseline",
+          "language": "go",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 250,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset0",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 218,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset16",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 196,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset0",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 484,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset16",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 486,
+          "error": null
+        },
+        {
+          "name": "reject-config",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 1,
+          "exitCode": 1,
+          "durationMs": 18,
+          "error": null
+        },
+        {
+          "name": "reject-aplib-crc",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 12,
+          "exitCode": 1,
+          "durationMs": 26,
+          "error": null
+        },
+        {
+          "name": "reject-dllmain",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 10,
+          "exitCode": 1,
+          "durationMs": 23,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 106,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-raw",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-aplib",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "environment": {
+        "caption": "Microsoft Windows Server 2016 Standard Evaluation",
+        "version": "10.0.14393",
+        "build": "14393",
+        "osArchitecture": "64-bit",
+        "testArchitecture": "amd64",
+        "powershell": "5.1.14393.693",
+        "startedUTC": "2026-12-24T04:11:32.7577817Z"
+      },
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "hashes": {
+        "churro.exe": "f5761a2f58d7c1855df08957d8a7b5be6baba3e979047756454ac5bbf4cabbff",
+        "runner.exe": "01d341d7c9983688027f82548e4709f6a9df7391f9fb4b58ffc91afc7cdbc659",
+        "c.dll": "b216e45808023a3d2be25fcc11bbf290dd9e70820a4d52a22c8e082586a0ffb3",
+        "rust.dll": "da9f88da2d01bed4ac432d37a5ff1741f1ee1bc7ceae36612a1d5a2261921774",
+        "go.dll": "ff700672c4ac8235efd85d107550515ce2d51e6315d00ac4dc0c4b9228fdf845",
+        "c-raw.bin": "b8fae8c1490ea042296337249349d2a98bb0b3bc2baf720ddfb8b5c83d199719",
+        "c-aplib.bin": "f48f77eba5730fcf9e2eb0cbdd6e45c365753b034562bc4c24e248aacd0670a4",
+        "rust-raw.bin": "ca051ac6fc2242cee9dcf5208453ea29bc4623378e1c53af1ccdec3bd287cc82",
+        "rust-aplib.bin": "03006c74dc69a7375639a247e0a275cb4d14b6765dd7d29ef43049be941ca3ad",
+        "go-raw.bin": "87f83db2d10d7858981fb763cb40cfdc331a5bd026c0ac9949bf345629b419f5",
+        "go-aplib.bin": "4c1ff67633d29281d85611129c4600f1a06342361231c01fd54ab89c847a7377",
+        "c-fail-init.dll": "19a43a85dfb9e25bd8fec20065976fb5bae01e971d7408e3b3e934599763212d",
+        "reject-config.bin": "21e62f2be9caab1dded906910bc98ad8ed634e7807bfd17429fcdd8afdda3505",
+        "reject-aplib-crc.bin": "5fd5d8bc18487bcddee005c1261b1aa49ef8c0a457c7f3522d86a83a66865497",
+        "reject-dllmain.bin": "7b6bcd81088f3af8ba3dfe1198eab3cfc932c28a7256438bf0224d32b38fcb54",
+        "rust-static-tls.dll": "d0546cf26de1d7f42945103f05cec10995efa0ac5724417b0ba56285d5a1d23c"
+      },
+      "cases": [
+        {
+          "name": "c-baseline",
+          "language": "c",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 51,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset0",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 13,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset16",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 14,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset0",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 22,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset16",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 33,
+          "error": null
+        },
+        {
+          "name": "rust-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 139,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset0",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 112,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset16",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 103,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset0",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 107,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset16",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 114,
+          "error": null
+        },
+        {
+          "name": "go-baseline",
+          "language": "go",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 124,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset0",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 161,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset16",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 155,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset0",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 420,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset16",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 438,
+          "error": null
+        },
+        {
+          "name": "reject-config",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 1,
+          "exitCode": 1,
+          "durationMs": 18,
+          "error": null
+        },
+        {
+          "name": "reject-aplib-crc",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 12,
+          "exitCode": 1,
+          "durationMs": 22,
+          "error": null
+        },
+        {
+          "name": "reject-dllmain",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 10,
+          "exitCode": 1,
+          "durationMs": 16,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 113,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-raw",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-aplib",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "environment": {
+        "caption": "Microsoft Windows Server 2019 Datacenter Evaluation",
+        "version": "10.0.17763",
+        "build": "17763",
+        "osArchitecture": "64-bit",
+        "testArchitecture": "386",
+        "powershell": "5.1.17763.2931",
+        "startedUTC": "2026-12-24T04:11:45.2918189Z"
+      },
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "hashes": {
+        "churro.exe": "ab97481fda1eb5b4616ba6bff7339f2084530858e48278167ff92cfcbfd979b6",
+        "runner.exe": "a2f289bda9f42d6ce6180ba52fd5979a39626f662af2abc71ca7937fb3609a2d",
+        "c.dll": "7e77639ad078cbf1ad9fa154fa2a51bf32e1929d4748d663ac73b820f62a7add",
+        "rust.dll": "8db18f14f0171b6fe5454028efa12a415ca9ed2828ca50c1f378927faa0b8eed",
+        "go.dll": "8985608c7685f9ecef38c6e918d1a0f9eefed3e45c9b211e27416c834f3c1ba1",
+        "c-raw.bin": "245a84ce8e8204e766ef260b656bd7287126395cacedc07b88ed5601f3dad26f",
+        "c-aplib.bin": "5bfaba527505555901da657f49a2200af8d4ca32d34ee9073689781329c16d17",
+        "rust-raw.bin": "99857ac05d528679029bac34dce4afb1cd1514129a2d26397d862a4ccd573b5d",
+        "rust-aplib.bin": "bd43e3a8330e0415294a59713d874bc62990f34f5f035ad77fffc6f12c5ed418",
+        "go-raw.bin": "5a0b59a56e9bda39687261476daf15436d2018b84bcc9b9eba8688acd51e34bf",
+        "go-aplib.bin": "06a01b75d4fcd2611cf00ef8d5154fca7960c375692dfb18dd46e2af69e7f98d",
+        "c-fail-init.dll": "ec2e43cdade7b89099c13f02f83b320b6836cf87a8016a2f60db30946ee36c47",
+        "reject-config.bin": "8bdd20f4186fdacfe4670097d805213ce29921de21b2aa43414dcadd7176353a",
+        "reject-aplib-crc.bin": "9c3d71fa3b891b9dcb83c3d6e4cde271856b86bb10d06c3b6cc00fff5f55751a",
+        "reject-dllmain.bin": "b080c624f1feab38ba040f0ca4d89f4028a46ef97c7e84fe71b22fde528a09d7",
+        "rust-static-tls.dll": "a215d8f719f83a60688e97b7dc657ef2941024cfb8023fbdd16ef209e9e30caa"
+      },
+      "cases": [
+        {
+          "name": "c-baseline",
+          "language": "c",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 47,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset0",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 28,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset16",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 27,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset0",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 38,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset16",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 42,
+          "error": null
+        },
+        {
+          "name": "rust-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 136,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset0",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 139,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset16",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 135,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset0",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 143,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset16",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 149,
+          "error": null
+        },
+        {
+          "name": "go-baseline",
+          "language": "go",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 214,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset0",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 209,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset16",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 232,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset0",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 524,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset16",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 478,
+          "error": null
+        },
+        {
+          "name": "reject-config",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 1,
+          "exitCode": 1,
+          "durationMs": 26,
+          "error": null
+        },
+        {
+          "name": "reject-aplib-crc",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 12,
+          "exitCode": 1,
+          "durationMs": 24,
+          "error": null
+        },
+        {
+          "name": "reject-dllmain",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 10,
+          "exitCode": 1,
+          "durationMs": 22,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 127,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-raw",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-aplib",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "environment": {
+        "caption": "Microsoft Windows Server 2019 Datacenter Evaluation",
+        "version": "10.0.17763",
+        "build": "17763",
+        "osArchitecture": "64-bit",
+        "testArchitecture": "amd64",
+        "powershell": "5.1.17763.2931",
+        "startedUTC": "2026-12-24T04:11:32.1160181Z"
+      },
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "hashes": {
+        "churro.exe": "f5761a2f58d7c1855df08957d8a7b5be6baba3e979047756454ac5bbf4cabbff",
+        "runner.exe": "01d341d7c9983688027f82548e4709f6a9df7391f9fb4b58ffc91afc7cdbc659",
+        "c.dll": "b216e45808023a3d2be25fcc11bbf290dd9e70820a4d52a22c8e082586a0ffb3",
+        "rust.dll": "da9f88da2d01bed4ac432d37a5ff1741f1ee1bc7ceae36612a1d5a2261921774",
+        "go.dll": "ff700672c4ac8235efd85d107550515ce2d51e6315d00ac4dc0c4b9228fdf845",
+        "c-raw.bin": "b8fae8c1490ea042296337249349d2a98bb0b3bc2baf720ddfb8b5c83d199719",
+        "c-aplib.bin": "f48f77eba5730fcf9e2eb0cbdd6e45c365753b034562bc4c24e248aacd0670a4",
+        "rust-raw.bin": "ca051ac6fc2242cee9dcf5208453ea29bc4623378e1c53af1ccdec3bd287cc82",
+        "rust-aplib.bin": "03006c74dc69a7375639a247e0a275cb4d14b6765dd7d29ef43049be941ca3ad",
+        "go-raw.bin": "87f83db2d10d7858981fb763cb40cfdc331a5bd026c0ac9949bf345629b419f5",
+        "go-aplib.bin": "4c1ff67633d29281d85611129c4600f1a06342361231c01fd54ab89c847a7377",
+        "c-fail-init.dll": "19a43a85dfb9e25bd8fec20065976fb5bae01e971d7408e3b3e934599763212d",
+        "reject-config.bin": "21e62f2be9caab1dded906910bc98ad8ed634e7807bfd17429fcdd8afdda3505",
+        "reject-aplib-crc.bin": "5fd5d8bc18487bcddee005c1261b1aa49ef8c0a457c7f3522d86a83a66865497",
+        "reject-dllmain.bin": "7b6bcd81088f3af8ba3dfe1198eab3cfc932c28a7256438bf0224d32b38fcb54",
+        "rust-static-tls.dll": "d0546cf26de1d7f42945103f05cec10995efa0ac5724417b0ba56285d5a1d23c"
+      },
+      "cases": [
+        {
+          "name": "c-baseline",
+          "language": "c",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 48,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset0",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 16,
+          "error": null
+        },
+        {
+          "name": "c-raw-offset16",
+          "language": "c",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 20,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset0",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 25,
+          "error": null
+        },
+        {
+          "name": "c-aplib-offset16",
+          "language": "c",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 31,
+          "error": null
+        },
+        {
+          "name": "rust-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 132,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset0",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 118,
+          "error": null
+        },
+        {
+          "name": "rust-raw-offset16",
+          "language": "rust",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 127,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset0",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 110,
+          "error": null
+        },
+        {
+          "name": "rust-aplib-offset16",
+          "language": "rust",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 116,
+          "error": null
+        },
+        {
+          "name": "go-baseline",
+          "language": "go",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 133,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset0",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 177,
+          "error": null
+        },
+        {
+          "name": "go-raw-offset16",
+          "language": "go",
+          "mode": "raw",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 143,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset0",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 400,
+          "error": null
+        },
+        {
+          "name": "go-aplib-offset16",
+          "language": "go",
+          "mode": "aplib",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 407,
+          "error": null
+        },
+        {
+          "name": "reject-config",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 1,
+          "exitCode": 1,
+          "durationMs": 18,
+          "error": null
+        },
+        {
+          "name": "reject-aplib-crc",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 12,
+          "exitCode": 1,
+          "durationMs": 23,
+          "error": null
+        },
+        {
+          "name": "reject-dllmain",
+          "language": "c",
+          "mode": "reject-runtime",
+          "passed": true,
+          "expectedLoaderStatus": 10,
+          "exitCode": 1,
+          "durationMs": 15,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-baseline",
+          "language": "rust",
+          "mode": "LoadLibrary",
+          "passed": true,
+          "expectedLoaderStatus": 0,
+          "exitCode": 0,
+          "durationMs": 111,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-raw",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        },
+        {
+          "name": "rust-static-tls-rejected-aplib",
+          "language": "rust",
+          "mode": "reject-static-tls",
+          "passed": true,
+          "exitCode": 1,
+          "durationMs": 0,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

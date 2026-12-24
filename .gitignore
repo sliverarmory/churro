@@ -1,0 +1,11 @@
+/.cache/
+/.cargo-cache/
+/.e2e/
+/.go-cache/
+/.zig-cache/
+/build/
+/churro
+/churro.exe
+testdata/e2e/rust/target/
+testdata/e2e/results/
+__pycache__/

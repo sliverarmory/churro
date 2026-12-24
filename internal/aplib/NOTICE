@@ -1,0 +1,3 @@
+The pure-Go AP32 aPLib encoder/decoder in this directory is reused from
+github.com/sliverarmory/malasada (GPL-3.0). The aPLib format was developed
+by Joergen Ibsen. Native depacker attribution is recorded with the stage0 source.
