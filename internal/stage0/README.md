@@ -38,7 +38,7 @@ required. The final 168 bytes are little-endian configuration:
 | 32 | 8 | Bootstrap hash IV |
 | 40 | 16 | Payload cipher key |
 | 56 | 16 | Payload cipher counter |
-| 72 | 8 | Reserved, zero |
+| 72 | 8 | Decoded loader length when randomized; zero otherwise |
 | 80 | 88 | Eleven bootstrap module/API hashes |
 
 Raw, AP32, or encrypted bytes immediately follow the descriptor. Payload
@@ -56,8 +56,8 @@ LLVM can otherwise remove the decoder based on an out-of-bounds read. The
 generator verifies the payload symbol's location along with the descriptor.
 Randomized conversion prepends a 256-byte architecture-specific decoder and
 encrypts the complete original loader with a separate repeating-XOR key. These
-outputs decode in place and therefore require writable executable memory; ARM64
-uses explicit data/instruction cache maintenance.
+outputs decode in place and therefore require writable executable memory. ARM64
+uses barriers before entry and Windows' instruction-cache flush after bootstrap.
 
 The loader finds ntdll through the current process's PEB and resolves its loader
 APIs. Imports use Windows' own `LdrLoadDll`/`LdrGetProcedureAddress`, including

@@ -57,8 +57,8 @@ func TestRandomizeRoundtripAllArchitectures(t *testing.T) {
 			if !bytes.Equal(descriptor[descriptorCounterOffset:descriptorReservedOffset], seed[24:40]) {
 				t.Fatal("payload counter mismatch")
 			}
-			if !bytes.Equal(descriptor[descriptorReservedOffset:descriptorHashesOffset], make([]byte, 8)) {
-				t.Fatal("reserved descriptor bytes are not zero")
+			if got := binary.LittleEndian.Uint64(descriptor[descriptorReservedOffset:]); got != uint64(len(loader)) {
+				t.Fatalf("decoded loader length = %d, want %d", got, len(loader))
 			}
 			for i, name := range descriptorAPINames {
 				got := binary.LittleEndian.Uint64(descriptor[descriptorHashesOffset+i*8:])
@@ -627,12 +627,12 @@ func emulateARM64(memory []byte) error {
 			return fmt.Errorf("arm64 register x%d changed", i)
 		}
 	}
-	if dmb < 2 || dsb != 1 || isb != 1 {
+	if dmb != 0 || dsb != 1 || isb != 1 {
 		return fmt.Errorf("arm64 barriers: dmb=%d dsb=%d isb=%d", dmb, dsb, isb)
 	}
 	loaderEnd := regs[0] - base
 	for offset := uint64(DecoderSize); offset < loaderEnd; offset += 4 {
-		if !cleaned[offset] || !invalidated[offset] {
+		if !invalidated[offset] {
 			return fmt.Errorf("arm64 cache maintenance missing at %d", offset)
 		}
 	}

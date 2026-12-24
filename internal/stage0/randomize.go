@@ -101,7 +101,7 @@ func Randomize(arch string, loader, payload []byte, entropy io.Reader) ([]byte, 
 	iv := binary.LittleEndian.Uint64(randomFields[0:8])
 	copy(descriptor[descriptorKeyOffset:], randomFields[8:24])
 	copy(descriptor[descriptorCounterOffset:], randomFields[24:40])
-	clear(descriptor[descriptorReservedOffset : descriptorReservedOffset+8])
+	binary.LittleEndian.PutUint64(descriptor[descriptorReservedOffset:], uint64(len(loader)))
 	if err := PatchHashes(descriptor, iv); err != nil {
 		return nil, err
 	}
@@ -398,13 +398,6 @@ func decoderARM64(loaderSize, keySize int, choices decoderChoices) ([]byte, erro
 	}
 	branch("b", "loop", 0)
 	mark("done")
-	emit(arm64AddImmediate(6, 7, 0))
-	mark("cache")
-	emit(0xd50b7b26)
-	emit(0xd5033bbf)
-	emit(arm64AddImmediate(6, 6, 4))
-	emit(0xeb0000df)
-	branch("bcond", "cache", 3)
 	emit(0xd5033b9f)
 	emit(0xd5033fdf)
 	if choices.directBranch {

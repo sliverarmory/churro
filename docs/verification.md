@@ -62,9 +62,9 @@ Final embedded loader SHA-256:
 
 | Architecture | Bytes | SHA-256 |
 |---|---:|---|
-| 386 | 10,860 | `81585e0407c04a97660cd0577baaff6a8b1700a492fccbbcfbab1fe3a258a262` |
-| amd64 | 11,565 | `2c214ad8c5b90bd9be4184ed41c2b7a22a72271348bb5ffd51cbf53483a8118e` |
-| arm64 | 10,097 | `d508c2559c86325f7e9ab4990bb864a2cbb72f585c3e6edd14851c1bf2e7a196` |
+| 386 | 10,916 | `58cf1328decb4fabd1de6416423daf3d57747d6d2635ce9742c94f1240c53400` |
+| amd64 | 11,695 | `3a8ceb049d4fc95cea97adbf4d4af95f9045fe94ad1ba591d5368306c9c3b150` |
+| arm64 | 10,197 | `3302c425c6251a6f859366e719610ce2397810a37526657db40f6e59b47038e0` |
 
 ARM64 has **not** been executed locally in this validation session: no native
 ARM64 GOAD machine was available. Windows 10/11 and Server 2022/2025 have not

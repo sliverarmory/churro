@@ -50,7 +50,8 @@ struct config {
   u8 magic[8];
   u32 version, flags, packed_len, raw_len, export_rva, reserved;
   u64 hash_iv;
-  u8 key[16], counter[16], reserved2[8];
+  u8 key[16], counter[16];
+  u64 decode_len;
   u64 hashes[11];
 };
 _Static_assert(sizeof(struct config) == 168, "config layout");
@@ -64,7 +65,7 @@ _Static_assert(sizeof(struct config) == 168, "config layout");
 /* volatile prevents the compiler from substituting unpatched initial values. */
 static const volatile struct config config CONFIG_ATTRIBUTES = {
       {'C','H','U','R','R','O','0','1'}, 2, 0, 0, 0, 0, 0,
-      0, {0}, {0}, {0}, {0}
+      0, {0}, {0}, 0, {0}
     };
 /* The linker defines an incomplete array immediately after config. Do not
  * derive this pointer by stepping past the fixed-size config C object: LLVM
@@ -589,9 +590,11 @@ u32 ENTRY_ABI churro_start(void) {
   if (config.magic[0] != 'C' || config.magic[1] != 'H' || config.magic[2] != 'U' ||
       config.magic[3] != 'R' || config.magic[4] != 'R' || config.magic[5] != 'O' ||
       config.magic[6] != '0' || config.magic[7] != '1' || config.version != 2 ||
-      config.flags > 3 || config.reserved || read64(config.reserved2) || !config.packed_len || !config.raw_len ||
+      config.flags > 3 || config.reserved || !config.packed_len || !config.raw_len ||
       config.packed_len > MAX_IMAGE || config.raw_len > MAX_IMAGE ||
-      (!(config.flags & 1) && config.packed_len != config.raw_len)) return BAD_CONFIG;
+      (!(config.flags & 1) && config.packed_len != config.raw_len) ||
+      ((config.flags & 2) && (config.decode_len < 168 || config.decode_len > MAX_IMAGE)) ||
+      (!(config.flags & 2) && config.decode_len)) return BAD_CONFIG;
   struct api a;
   if (!bootstrap(&a)) {
     if (a.kernel_ref && a.unload) a.unload(a.kernel_ref);
@@ -604,6 +607,9 @@ u32 ENTRY_ABI churro_start(void) {
   void *function_table = 0;
   u32 count = 0, status = OK, raw_len = config.raw_len;
   struct pe p;
+  if ((config.flags & 2) && !a.flush((void *)(uptr)-1, (const void *)churro_start, (size_t)config.decode_len)) {
+    status = PROTECTION; goto done;
+  }
   if (config.flags & 1) {
     unpacked = a.alloc(0, raw_len, MEM_COMMIT_RESERVE, PAGE_READWRITE);
     if (!unpacked) { status = ALLOCATION; goto done; }
