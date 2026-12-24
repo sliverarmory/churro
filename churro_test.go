@@ -27,13 +27,13 @@ func TestDLLToShellcode(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if len(loader) < 32 || len(got) <= len(loader) {
+				if len(loader) < stage0.ConfigSize || len(got) <= len(loader) {
 					t.Fatalf("invalid output dimensions: loader=%d output=%d", len(loader), len(got))
 				}
-				if !bytes.Equal(got[:len(loader)-32], loader[:len(loader)-32]) {
+				if !bytes.Equal(got[:len(loader)-stage0.ConfigSize], loader[:len(loader)-stage0.ConfigSize]) {
 					t.Fatal("output does not use the loader for the DLL's architecture")
 				}
-				h := got[len(loader)-32 : len(loader)]
+				h := got[len(loader)-stage0.ConfigSize : len(loader)]
 				flags := uint32(0)
 				if compress {
 					flags = 1
@@ -46,13 +46,18 @@ func TestDLLToShellcode(t *testing.T) {
 					off  int
 					want uint32
 				}{
-					{"version", 8, 1}, {"flags", 12, flags},
+					{"version", 8, 2}, {"flags", 12, flags},
 					{"payload length", 16, uint32(len(got) - len(loader))},
 					{"DLL length", 20, uint32(len(f.b))},
 					{"default entry RVA", 24, 0x1000}, {"reserved", 28, 0},
 				} {
 					if v := binary.LittleEndian.Uint32(h[field.off:]); v != field.want {
 						t.Errorf("%s = %#x; want %#x", field.name, v, field.want)
+					}
+				}
+				for i := 0; i < 11; i++ {
+					if binary.LittleEndian.Uint64(h[80+i*8:]) == 0 {
+						t.Errorf("bootstrap hash %d was not patched", i)
 					}
 				}
 				payload := got[len(loader):]
@@ -73,6 +78,61 @@ func TestDLLToShellcode(t *testing.T) {
 	}
 }
 
+func TestDLLToShellcodeRandomized(t *testing.T) {
+	for _, arch := range []string{"386", "amd64", "arm64"} {
+		for _, compress := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/compress=%t", arch, compress), func(t *testing.T) {
+				f := newTestDLL(arch)
+				before := bytes.Clone(f.b)
+				plain, err := DLLToShellcode(f.b, Options{Compress: compress})
+				if err != nil {
+					t.Fatal(err)
+				}
+				options := Options{Compress: compress, Randomize: true, Seed: 42}
+				first, err := DLLToShellcode(f.b, options)
+				if err != nil {
+					t.Fatal(err)
+				}
+				second, err := DLLToShellcode(f.b, options)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(first, second) {
+					t.Fatal("seeded output is not reproducible")
+				}
+				if len(first) != len(plain)+stage0.DecoderSize {
+					t.Fatalf("randomized output is %d bytes; want %d", len(first), len(plain)+stage0.DecoderSize)
+				}
+				if bytes.Equal(first[:stage0.DecoderSize], plain[:stage0.DecoderSize]) {
+					t.Fatal("randomization did not change the decoder")
+				}
+				loader, err := stage0.Blob(arch)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bytes.Equal(first[stage0.DecoderSize:stage0.DecoderSize+64], loader[:64]) {
+					t.Fatal("randomization did not encrypt the loader")
+				}
+				options.Seed++
+				third, err := DLLToShellcode(f.b, options)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bytes.Equal(first, third) {
+					t.Fatal("changing the seed did not change output")
+				}
+				if !bytes.Equal(f.b, before) {
+					t.Fatal("randomized conversion modified its input")
+				}
+			})
+		}
+	}
+	f := newTestDLL("amd64")
+	if out, err := DLLToShellcode(f.b, Options{Seed: 1}); err == nil || out != nil {
+		t.Fatal("seed without randomization was accepted")
+	}
+}
+
 func TestDLLToShellcodeEntrySelection(t *testing.T) {
 	f := newTestDLL("amd64")
 	loader, err := stage0.Blob("amd64")
@@ -84,7 +144,7 @@ func TestDLLToShellcodeEntrySelection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if entry := binary.LittleEndian.Uint32(got[len(loader)-8:]); entry != 0x1004 {
+		if entry := binary.LittleEndian.Uint32(got[len(loader)-stage0.ConfigSize+24:]); entry != 0x1004 {
 			t.Errorf("custom entry RVA = %#x; want %#x", entry, 0x1004)
 		}
 	}

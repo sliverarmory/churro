@@ -65,11 +65,15 @@ int main(int argc, char **argv) {
      * keeps a successfully returned payload alive; loader failures still exit.
      * Long-running exports may never return, and the harness owns their timeout. */
     int wait_on_success = 0;
+    int rwx = 0;
     int remaining = 1;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--wait")) {
             if (wait_on_success) return 2;
             wait_on_success = 1;
+        } else if (!strcmp(argv[i], "--rwx")) {
+            if (rwx) return 2;
+            rwx = 1;
         } else {
             argv[remaining++] = argv[i];
         }
@@ -109,7 +113,7 @@ int main(int argc, char **argv) {
         path = argv[3];
     }
     if (!path) {
-        fputs("usage: runner [--wait] [--offset multiple-of-4] FILE.bin | [--wait] --library FILE.dll\n", stderr);
+        fputs("usage: runner [--wait] [--rwx] [--offset multiple-of-4] FILE.bin | [--wait] --library FILE.dll\n", stderr);
         return 2;
     }
     FILE *file = fopen(path, "rb");
@@ -122,7 +126,7 @@ int main(int argc, char **argv) {
     if (!base) return failure("VirtualAlloc");
     if (fread(base + offset, 1, (size_t)length, file) != (size_t)length || fclose(file)) return 1;
     DWORD previous;
-    if (!VirtualProtect(base, allocation, PAGE_EXECUTE_READ, &previous)) return failure("VirtualProtect");
+    if (!VirtualProtect(base, allocation, rwx ? PAGE_EXECUTE_READWRITE : PAGE_EXECUTE_READ, &previous)) return failure("VirtualProtect");
     if (!FlushInstructionCache(GetCurrentProcess(), base, allocation)) return failure("FlushInstructionCache");
     active_blob = (uintptr_t)(base + offset);
     active_blob_size = (size_t)length;

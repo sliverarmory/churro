@@ -120,13 +120,15 @@ function Invoke-Runner([string]$Name, [string]$Language, [string]$Mode, [string[
 foreach ($Language in $Languages) {
     $Library = Join-Path $BuildDirectory "$Language.dll"
     Invoke-Runner "$Language-baseline" $Language 'LoadLibrary' @('--library', $Library)
-    foreach ($Compression in @('raw', 'aplib')) {
+    foreach ($Compression in @('raw', 'aplib', 'raw-random', 'aplib-random')) {
+        $Randomized = $Compression.EndsWith('-random')
         $Blob = Join-Path $ResultsDirectory "$Language-$Compression.bin"
         $GenerateLog = Join-Path $ResultsDirectory "$Language-$Compression.generate.log"
         $GenerationError = $null
         try {
             $CliArguments = @('--out', $Blob, '--entry', 'StartW')
-            if ($Compression -eq 'aplib') { $CliArguments += '--compress' }
+            if ($Compression.StartsWith('aplib')) { $CliArguments += '--compress' }
+            if ($Randomized) { $CliArguments += @('--randomize', '--seed', '12297829382473034410') }
             $CliArguments += $Library
             $GenerateExit = Invoke-CLI $CliArguments $GenerateLog
             if ($GenerateExit -ne 0) { throw "CLI exited with code $GenerateExit" }
@@ -145,7 +147,10 @@ foreach ($Language in $Languages) {
                 })
                 Write-Host "$Name : FAIL: $GenerationError"
             } else {
-                Invoke-Runner $Name $Language $Compression @('--offset', "$Offset", $Blob)
+                $RunnerArguments = @('--offset', "$Offset")
+                if ($Randomized) { $RunnerArguments += '--rwx' }
+                $RunnerArguments += $Blob
+                Invoke-Runner $Name $Language $Compression $RunnerArguments
             }
         }
     }
@@ -171,11 +176,11 @@ if ($Languages -contains 'c') {
                 $SourceName = if ($Failure -eq 'config') { 'c-raw.bin' } else { 'c-aplib.bin' }
                 $Bytes = [IO.File]::ReadAllBytes((Join-Path $ResultsDirectory $SourceName))
                 if ($Failure -eq 'config') {
-                    $ConfigOffset = $Bytes.Length - (Get-Item -LiteralPath (Join-Path $BuildDirectory 'c.dll')).Length - 32
+                    $ConfigOffset = $Bytes.Length - (Get-Item -LiteralPath (Join-Path $BuildDirectory 'c.dll')).Length - 168
                     if ($ConfigOffset -lt 0 -or [Text.Encoding]::ASCII.GetString($Bytes, $ConfigOffset, 8) -cne 'CHURRO01') {
                         throw 'Unexpected blob configuration layout'
                     }
-                    $Bytes[$ConfigOffset + 8] = 2
+                    $Bytes[$ConfigOffset + 8] = 3
                 } else {
                     $Bytes[$Bytes.Length - 1] = $Bytes[$Bytes.Length - 1] -bxor 1
                 }

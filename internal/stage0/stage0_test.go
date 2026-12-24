@@ -65,7 +65,7 @@ func TestEmbeddedLayoutAndProvenance(t *testing.T) {
 				t.Fatal("empty executable image")
 			}
 			header := data[len(data)-ConfigSize:]
-			if string(header[:8]) != "CHURRO01" || binary.LittleEndian.Uint32(header[8:]) != 1 || !bytes.Equal(header[12:], make([]byte, 20)) {
+			if string(header[:8]) != "CHURRO01" || binary.LittleEndian.Uint32(header[8:]) != 2 || !bytes.Equal(header[12:], make([]byte, 156)) {
 				t.Fatal("invalid trailing config")
 			}
 			info, ok := m.Blobs["stage0_windows_"+arch+".bin"]
@@ -112,6 +112,9 @@ func TestNativeAP32Decoder(t *testing.T) {
 	}
 	if data, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("compile decoder: %v\n%s", err, data)
+	}
+	if data, err := exec.Command(program, "-test", "unused", "unused").CombinedOutput(); err != nil {
+		t.Fatalf("native crypto self-test: %v\n%s", err, data)
 	}
 	cases := [][]byte{[]byte("a"), []byte("hello world"), bytes.Repeat([]byte{0}, 8192), bytes.Repeat([]byte("abracadabra"), 8192)}
 	random := make([]byte, 8192)

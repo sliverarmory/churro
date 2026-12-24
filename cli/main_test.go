@@ -115,6 +115,7 @@ func TestCommandWritesRequestedConversion(t *testing.T) {
 		{name: "defaults", defaultOutput: true},
 		{name: "custom entry", flags: []string{"--entry", "Other"}, options: churro.Options{Entry: "Other"}},
 		{name: "compressed", flags: []string{"--compress"}, options: churro.Options{Compress: true}},
+		{name: "randomized", flags: []string{"--randomize", "--seed", "42", "--compress"}, options: churro.Options{Randomize: true, Seed: 42, Compress: true}},
 		{name: "aliases", flags: []string{"--compression", "--call-export", "Other"}, options: churro.Options{Entry: "Other", Compress: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -158,6 +159,7 @@ func TestCommandPreservesOutputOnFailure(t *testing.T) {
 		{"missing export", minimalDLL(), []string{"--entry", "Missing"}},
 		{"invalid entry name", minimalDLL(), []string{"--entry", strings.Repeat("x", 256)}},
 		{"invalid compressed input", []byte("MZ"), []string{"--compress"}},
+		{"seed without randomization", minimalDLL(), []string{"--seed", "42"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
