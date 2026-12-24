@@ -279,7 +279,7 @@ func extract(path string, machine elf.Machine) ([]byte, error) {
 			start = symbol.Value == text.Addr
 		}
 		if symbol.Name == "config" {
-			config = symbol.Value+symbol.Size == text.Addr+text.Size && symbol.Size == 32
+			config = symbol.Value+symbol.Size == text.Addr+text.Size && symbol.Size == 168
 		}
 		if symbol.Name == "churro_payload" {
 			payload = symbol.Value == text.Addr+text.Size
@@ -292,11 +292,11 @@ func extract(path string, machine elf.Machine) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(data) < 32 {
+	if len(data) < 168 {
 		return nil, fmt.Errorf("empty loader")
 	}
-	header := data[len(data)-32:]
-	if !bytes.Equal(header[:8], []byte("CHURRO01")) || binary.LittleEndian.Uint32(header[8:12]) != 1 || !bytes.Equal(header[12:], make([]byte, 20)) {
+	header := data[len(data)-168:]
+	if !bytes.Equal(header[:8], []byte("CHURRO01")) || binary.LittleEndian.Uint32(header[8:12]) != 2 || !bytes.Equal(header[12:], make([]byte, 156)) {
 		return nil, fmt.Errorf("trailing config is not the unpatched CHURRO01 descriptor")
 	}
 	return data, nil

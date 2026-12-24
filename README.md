@@ -22,6 +22,7 @@ make build
 make test
 ./churro --out example.bin example.dll
 ./churro --compress --entry Hello --out example.aplib.bin example.dll
+./churro --randomize --seed 42 --compress --out example.random.bin example.dll
 ```
 
 `--call-export` aliases `--entry`; `--compression` aliases `--compress`.
@@ -34,7 +35,9 @@ import "github.com/sliverarmory/churro"
 
 blob, err := churro.DLLToShellcode(dllBytes, churro.Options{
     Entry:    "StartW", // optional
-    Compress: true,     // false by default
+    Compress:  true,    // false by default
+    Randomize: true,    // encrypt and vary the loader/payload
+    Seed:      42,      // optional reproducible randomness
 })
 ```
 
@@ -45,12 +48,19 @@ returned. Other values are listed below. Copy the complete buffer into a
 readable executable allocation, flush the instruction cache, and call its
 beginning. ARM64 requires instruction alignment (4 bytes); the buffer need not
 be page-aligned. The included runner allocates RW memory and changes it to RX
-before calling it.
+before calling it. `--randomize` encrypts the payload and original loader,
+patches keyed bootstrap hashes, and prepends a polymorphic 256-byte decoder.
+Randomized buffers decode in place and require RWX (`runner --rwx`). A nonzero
+`--seed` is reproducible; without it, randomization uses `crypto/rand`. External
+shellcode encoders can replace the static encryption layer when they encode the
+complete output.
 
 Successful DLL mappings, import references, and unwind tables remain resident
 until process exit. This is necessary for runtimes and callbacks that outlive
 the export. There is no unload API. The original buffer can be released after
-the entry returns, as demonstrated by the runner.
+the entry returns, as demonstrated by the runner. Successful initialization
+wipes and releases the module-tracking array and AP32 staging copy before calling
+the export, so long-running exports do not retain those scratch allocations.
 
 ## Compatibility and limitations
 
@@ -155,8 +165,9 @@ authentication, and installs no software. It retrieves reports and logs and
 leaves its isolated remote directory available for diagnosis.
 
 Each architecture executes C, Go `c-shared`, and Rust `cdylib` fixtures through
-both ordinary `LoadLibrary` baselines and the actual Churro CLI/runner. Both raw
-and AP32 modes run at offsets 0 and 16 to check position independence. C verifies
+both ordinary `LoadLibrary` baselines and the actual Churro CLI/runner. Raw and
+AP32 modes, each with and without randomization, run at offsets 0 and 16 to check
+position independence and in-place decoding. C verifies
 constructors, TLS callbacks, `DllMain`, relocations, dynamic TLS across threads,
 page protections, and 64-bit unwind registration. Rust and Go create threads or
 goroutines and fetch `https://example.com/`, requiring certificate validation,
@@ -179,8 +190,9 @@ GitHub Actions run.
 ### Sliver loopback tests
 
 The [Sliver workflow](.github/workflows/sliver-e2e.yml) runs the same five
-Windows/architecture combinations. Each job executes **8 cases**: mTLS and
-HTTP, each in session and beacon mode, with raw and AP32 buffers.
+Windows/architecture combinations. Each job executes **16 cases**: mTLS and
+HTTP, each in session and beacon mode, with raw and AP32 buffers, each with and
+without randomization.
 Four additional ordinary `LoadLibrary` controls run each generated DLL before
 conversion, using the same registration and Ping requirements. Controls and
 converted cases are reported separately, and both must pass.

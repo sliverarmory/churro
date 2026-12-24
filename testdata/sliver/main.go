@@ -264,8 +264,11 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	// Requesting Sliver SHELLCODE would select Sliver's own backend. Always use
 	// this checkout's CLI to convert the generated shared library instead.
 	args := []string{"--call-export", "StartW", "-o", blob}
-	if c.Compression == "aplib" {
+	if strings.HasPrefix(c.Compression, "aplib") {
 		args = append(args, "--compress")
+	}
+	if strings.HasSuffix(c.Compression, "-random") {
+		args = append(args, "--randomize", "--seed", "12297829382473034410")
 	}
 	args = append(args, library)
 	if err := runCommand(ctx, 3*time.Minute, env, filepath.Join(logDir, "conversion.log"), opts.churro, args...); err != nil {
@@ -282,7 +285,12 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		return err
 	}
 	c.PayloadSHA256 = fmt.Sprintf("%x", hash.Sum(nil))
-	runner, err := startProcess(ctx, env, filepath.Join(logDir, "runner.log"), opts.runner, "--wait", blob)
+	runnerArgs := []string{"--wait"}
+	if strings.HasSuffix(c.Compression, "-random") {
+		runnerArgs = append(runnerArgs, "--rwx")
+	}
+	runnerArgs = append(runnerArgs, blob)
+	runner, err := startProcess(ctx, env, filepath.Join(logDir, "runner.log"), opts.runner, runnerArgs...)
 	if err != nil {
 		return fmt.Errorf("execute converted blob: %w", err)
 	}

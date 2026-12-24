@@ -10,7 +10,7 @@ import (
 
 func TestMatrixCoverage(t *testing.T) {
 	cases, err := matrixCases("mtls,http", "session,beacon")
-	if err != nil || len(cases) != 8 {
+	if err != nil || len(cases) != 16 {
 		t.Fatalf("matrix: %d cases, %v", len(cases), err)
 	}
 	seen := make(map[string]bool)
@@ -20,13 +20,13 @@ func TestMatrixCoverage(t *testing.T) {
 		}
 		seen[c.name()] = true
 	}
-	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "http-beacon-aplib"} {
+	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "http-beacon-aplib", "mtls-session-raw-random", "http-beacon-aplib-random"} {
 		if !seen[name] {
 			t.Errorf("missing %s", name)
 		}
 	}
 	filtered, err := matrixCases("http", "beacon")
-	if err != nil || len(filtered) != 2 || filtered[0].Compression != "raw" || filtered[1].Compression != "aplib" {
+	if err != nil || len(filtered) != 4 || filtered[0].Compression != "raw" || filtered[1].Compression != "aplib" || filtered[2].Compression != "raw-random" || filtered[3].Compression != "aplib-random" {
 		t.Fatalf("filter must retain both compression settings: %+v, %v", filtered, err)
 	}
 	for _, invalid := range []string{"", "mtls,mtls", "dns", "wg", "mtls,"} {
@@ -47,7 +47,9 @@ func TestMatrixRequiresEveryCaseToPass(t *testing.T) {
 			t.Errorf("accepted incomplete matrix %v", statuses)
 		}
 	}
-	cases[0].Status, cases[1].Status = "pass", "pass"
+	for i := range cases {
+		cases[i].Status = "pass"
+	}
 	if err := matrixError(cases); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +80,7 @@ func TestCoverageRetainsFailuresAndMissingCases(t *testing.T) {
 	if err := json.Unmarshal(data, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Required != 8 || report.Passed != 1 || report.Failed != 1 || report.NotRun != 6 || len(report.Cases) != 8 {
+	if report.Required != 16 || report.Passed != 1 || report.Failed != 1 || report.NotRun != 14 || len(report.Cases) != 16 {
 		t.Fatalf("incorrect coverage: %+v", report)
 	}
 	md, err := os.ReadFile(filepath.Join(dir, "coverage.md"))

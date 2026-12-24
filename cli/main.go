@@ -91,6 +91,8 @@ func command() *cobra.Command {
 	c.Flags().StringVar(&options.Entry, "call-export", "StartW", "Alias for --entry")
 	c.Flags().BoolVar(&options.Compress, "compress", false, "Compress the DLL with aPLib (AP32)")
 	c.Flags().BoolVar(&options.Compress, "compression", false, "Alias for --compress")
+	c.Flags().BoolVar(&options.Randomize, "randomize", false, "Encrypt and randomize the loader and payload (requires RWX)")
+	c.Flags().Uint64Var(&options.Seed, "seed", 0, "Reproducible randomization seed (requires --randomize)")
 	return c
 }
 

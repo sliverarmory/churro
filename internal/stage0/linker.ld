@@ -1,4 +1,4 @@
-/* A single position-independent image; the patched descriptor is always last. */
+/* A single position-independent image; the patched 168-byte descriptor is last. */
 ENTRY(churro_start)
 SECTIONS
 {

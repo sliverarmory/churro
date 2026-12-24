@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-const ConfigSize = 32
+const ConfigSize = 168
 
 //go:embed stage0_windows_386.bin
 var loader386 []byte

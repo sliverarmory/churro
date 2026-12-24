@@ -24,19 +24,28 @@ produce a loader that corrupts Windows' platform register.
 
 The image entry is at byte zero. Call it as `uint32_t(void)` using the Windows C
 ABI (`cdecl` on 386). No page alignment relative to the first instruction is
-required. The final 32 bytes are little-endian configuration:
+required. The final 168 bytes are little-endian configuration:
 
 | Offset | Size | Value |
 | --- | --- | --- |
 | 0 | 8 | `CHURRO01` |
-| 8 | 4 | Version `1` |
-| 12 | 4 | Flags: bit 0 selects AP32; other bits are rejected |
+| 8 | 4 | Version `2` |
+| 12 | 4 | Flags: bit 0 selects AP32; bit 1 selects payload encryption |
 | 16 | 4 | Appended payload length |
 | 20 | 4 | Uncompressed DLL length |
 | 24 | 4 | Validated named-export RVA |
 | 28 | 4 | Reserved, zero |
+| 32 | 8 | Bootstrap hash IV |
+| 40 | 16 | Payload cipher key |
+| 56 | 16 | Payload cipher counter |
+| 72 | 8 | Reserved, zero |
+| 80 | 88 | Eleven bootstrap module/API hashes |
 
-Raw DLL or AP32 bytes immediately follow the descriptor. AP32 decoding checks
+Raw, AP32, or encrypted bytes immediately follow the descriptor. Payload
+encryption uses the legacy ARX-CTR construction with independent key/counter
+material and precedes AP32 decoding. Bootstrap modules and exports use keyed
+Maru hashes; forwarded bootstrap exports resolve by ordinal through Windows.
+AP32 decoding checks
 both CRCs, input bounds, gamma overflows, match-window bounds, and exact output
 length. The decoder follows the token semantics of Malasada/Beignet's Go
 `internal/aplib/depack.go`; no proprietary compressor is included.
@@ -45,10 +54,16 @@ symbol is placed at the image end by the linker. Computing them by stepping
 past the fixed-size C descriptor is invalid for compiler optimization purposes;
 LLVM can otherwise remove the decoder based on an out-of-bounds read. The
 generator verifies the payload symbol's location along with the descriptor.
+Randomized conversion prepends a 256-byte architecture-specific decoder and
+encrypts the complete original loader with a separate repeating-XOR key. These
+outputs decode in place and therefore require writable executable memory; ARM64
+uses explicit data/instruction cache maintenance.
 
 The loader finds ntdll through the current process's PEB and resolves its loader
 APIs. Imports use Windows' own `LdrLoadDll`/`LdrGetProcedureAddress`, including
-forwarded names and ordinals. Image memory is initially writable, relocations
+forwarded names and ordinals. Successful initialization wipes and releases the
+dependency-tracking array and AP32 plaintext staging buffer before the export.
+Image memory is initially writable, relocations
 and imports are applied, and section access permissions replace that initial
 mapping. `FlushInstructionCache` precedes execution. Requested writable and
 executable sections retain both permissions. Payload unwind metadata is

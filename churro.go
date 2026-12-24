@@ -4,8 +4,11 @@ package churro
 
 import (
 	"bytes"
+	cryptorand "crypto/rand"
 	"encoding/binary"
 	"fmt"
+	"io"
+	mathrand "math/rand"
 
 	"github.com/sliverarmory/churro/internal/aplib"
 	"github.com/sliverarmory/churro/internal/stage0"
@@ -19,6 +22,10 @@ type Options struct {
 	Entry string
 	// Compress embeds an AP32 aPLib stream instead of the original DLL bytes.
 	Compress bool
+	// Randomize encrypts the payload and loader and varies the decoder and API hashes.
+	Randomize bool
+	// Seed makes randomized output reproducible when nonzero.
+	Seed uint64
 }
 
 // DLLToShellcode validates a native DLL, selects its embedded loader, and returns
@@ -46,7 +53,7 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	const configSize = 32
+	const configSize = stage0.ConfigSize
 	if len(loader) < configSize || string(loader[len(loader)-configSize:len(loader)-configSize+8]) != "CHURRO01" {
 		return nil, fmt.Errorf("invalid embedded %s loader; run go generate ./...", p.arch)
 	}
@@ -60,16 +67,31 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	out := make([]byte, len(loader)+len(payload))
 	copy(out, loader)
 	header := out[len(loader)-configSize : len(loader)]
-	binary.LittleEndian.PutUint32(header[8:], 1)
+	binary.LittleEndian.PutUint32(header[8:], 2)
 	var flags uint32
 	if options.Compress {
 		flags = 1
+	}
+	if options.Randomize {
+		flags |= 2
+	} else if options.Seed != 0 {
+		return nil, fmt.Errorf("seed requires randomization")
 	}
 	binary.LittleEndian.PutUint32(header[12:], flags)
 	binary.LittleEndian.PutUint32(header[16:], uint32(len(payload)))
 	binary.LittleEndian.PutUint32(header[20:], uint32(len(dll)))
 	binary.LittleEndian.PutUint32(header[24:], rva)
 	binary.LittleEndian.PutUint32(header[28:], 0)
+	if err := stage0.PatchHashes(header, 0); err != nil {
+		return nil, err
+	}
 	copy(out[len(loader):], payload)
+	if options.Randomize {
+		var entropy io.Reader = cryptorand.Reader
+		if options.Seed != 0 {
+			entropy = mathrand.New(mathrand.NewSource(int64(options.Seed)))
+		}
+		return stage0.Randomize(p.arch, out[:len(loader)], out[len(loader):], entropy)
+	}
 	return out, nil
 }

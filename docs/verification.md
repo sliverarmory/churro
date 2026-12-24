@@ -1,19 +1,24 @@
 # Verification — 2026-12-24 UTC
 
-The final implementation passed **84/84 end-to-end cases** on two GOAD Windows
-versions. Each row used the same final loader sources and matching architecture
-artifacts; report hashes were compared with the local binaries after execution.
+The baseline implementation passed **84/84 end-to-end cases** on two GOAD Windows
+versions. Phase 1 subsequently passed **66/66 cases** on Server 2019: 33 amd64
+and 33 WoW64/386, adding raw/AP32 randomized modes at both offsets. The same VM
+also passed **16/16 Sliver loopback cases** and all four native DLL controls.
+Each row used the same final loader sources and matching architecture artifacts;
+report hashes were compared with the local binaries after execution.
 
 | Windows host OS | Process architecture | Result |
 |---|---|---|
 | Server 2016 Standard Evaluation, 10.0.14393 | amd64 | 21/21 passed |
 | Server 2016 Standard Evaluation, 10.0.14393 | 386 under WoW64 | 21/21 passed |
-| Server 2019 Datacenter Evaluation, 10.0.17763 | amd64 | 21/21 passed |
-| Server 2019 Datacenter Evaluation, 10.0.17763 | 386 under WoW64 | 21/21 passed |
+| Server 2019 Datacenter Evaluation, 10.0.17763 | amd64 | 21/21 baseline, 33/33 Phase 1 |
+| Server 2019 Datacenter Evaluation, 10.0.17763 | 386 under WoW64 | 21/21 baseline, 33/33 Phase 1 |
 
-The [sanitized machine-readable record](verification.json) retains every case,
-exit status, timestamp, OS version, input/output hash, and loader provenance.
-Hostnames, addresses, account names, and credentials are excluded. Original
+The baseline-only [sanitized machine-readable record](verification.json) retains
+every baseline case, exit status, timestamp, OS version, input/output hash, and
+loader provenance. Phase 1 `coverage.json` reports are retained locally under
+`build/results/windows-amd64-phase1-fixed/` and `windows-386-phase1/`. Hostnames,
+addresses, account names, and credentials are excluded. Original baseline
 stdout/stderr and generated-file hashes are retained locally under
 `build/results/final-server{2016,2019}-{386,amd64}/`.
 
@@ -57,11 +62,11 @@ Final embedded loader SHA-256:
 
 | Architecture | Bytes | SHA-256 |
 |---|---:|---|
-| 386 | 6,496 | `d63d827be76d3d4c9ec39caaad55eb1b188295fc6a67b84e993e923c7dfec9fc` |
-| amd64 | 7,433 | `aae7f561272c23f3608512152bbefd76609133b642cfe6151f6ef3cc5121ae0e` |
-| arm64 | 7,099 | `92b52f31ab39c9f9eec734c45df567c4abd15b78887ef0e767b60485a3448222` |
+| 386 | 10,860 | `81585e0407c04a97660cd0577baaff6a8b1700a492fccbbcfbab1fe3a258a262` |
+| amd64 | 11,565 | `2c214ad8c5b90bd9be4184ed41c2b7a22a72271348bb5ffd51cbf53483a8118e` |
+| arm64 | 10,097 | `d508c2559c86325f7e9ab4990bb864a2cbb72f585c3e6edd14851c1bf2e7a196` |
 
-ARM64 has **not** been executed on Windows in this validation session: no native
+ARM64 has **not** been executed locally in this validation session: no native
 ARM64 GOAD machine was available. Windows 10/11 and Server 2022/2025 have not
 been exercised locally. The checked-in workflow configures Server 2022/2025
 amd64/386 and Windows 11 ARM64 execution, but no remote Actions run was started
