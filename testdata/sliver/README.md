@@ -4,6 +4,14 @@ This standalone driver is adapted from Malasada's Sliver tests. Build it inside
 a disposable snapshot of the commit in `revision`, keeping Sliver's vendored
 dependencies outside Churro's module. The source Sliver checkout is read-only.
 
+The build script applies the server-only override in `server-fixture.json` to
+its disposable snapshot: `newWGUDPBind` uses `conn.NewStdNetBind`, matching the
+existing ARM64 backend. An ordinary DLL WireGuard beacon Ping control failed
+on Server 2025 with the pinned default Windows server bind, before conversion. The
+manifest pins the original and resulting source hashes; `build-info.json`
+records its identity and server binary hash, which the run script verifies.
+Generated DLLs use the pinned upstream implant sources.
+
 The default matrix is mTLS, WireGuard, and HTTP × session/beacon × raw/AP32:
 12 cases per architecture. Each transport/mode builds one native Windows DLL,
 first checks it with ordinary Windows `LoadLibrary`, then both compression
@@ -32,7 +40,8 @@ All callback URLs use `127.0.0.1`; mTLS/HTTP and the operator listener bind to
 loopback. The pinned Sliver WireGuard implementation ignores its requested Host
 and opens a wildcard UDP socket. It still receives only the locally generated
 test peer, whose callback is `127.0.0.1`. This upstream binding limitation is
-explicit; the driver does not modify the host firewall or Sliver transport.
+explicit. The server fixture uses standard UDP sockets and the upstream
+WireGuard protocol implementation; host firewall settings are preserved.
 
 Native Windows amd64 runs the amd64 and WoW64/386 cases. ARM64 requires a native
 Windows ARM64 server/driver/runner; emulated amd64 execution cannot satisfy that

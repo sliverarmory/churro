@@ -190,9 +190,18 @@ The ARM64 server, driver, and payload runner execute natively on Windows ARM64;
 The harness builds the Sliver revision in
 [`testdata/sliver/revision`](testdata/sliver/revision) using its vendored
 dependencies. Sliver generates native DLLs, which the **current Churro CLI**
-converts. Sliver's bundled shellcode converter is not used. All callbacks use
-loopback addresses. Operator, mTLS, and HTTP listeners bind to loopback; the
-pinned Sliver WireGuard implementation binds its UDP socket to all interfaces,
+converts. Sliver's bundled shellcode converter is not used.
+
+The server fixture selects WireGuard's standard Go UDP backend, matching
+Sliver's existing Windows ARM64 backend. An ordinary DLL beacon Ping control
+failed on Server 2025 with the pinned default Windows server bind, before conversion.
+This server-only override is applied to the disposable source snapshot;
+[`server-fixture.json`](testdata/sliver/server-fixture.json) records the exact
+source hashes, and build provenance records the override and binary hashes.
+Generated DLLs use the pinned upstream implant sources.
+
+All callbacks use loopback addresses. Operator, mTLS, and HTTP listeners bind
+to loopback; the pinned Sliver WireGuard implementation binds its UDP socket to all interfaces,
 even when its RPC request specifies loopback. Every case must register with the
 expected name, PID, OS, architecture, transport, and endpoint, then return the exact Ping
 nonce. Beacon cases require a completed task and decoded response; merely

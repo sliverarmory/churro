@@ -29,6 +29,34 @@ if ($Info.schema_version -ne 1 -or $Info.sliver_revision -cne $Revision -or $Inf
 }
 $ExpectedZig = (Get-Content -LiteralPath (Join-Path $Root '.zig-version') -Raw).Trim()
 if ($Info.go_version -cne '1.27.5' -or $Info.zig_version -cne $ExpectedZig) { throw 'Build toolchain pins do not match this checkout.' }
+
+function Assert-ServerFixtureProvenance($BuildInfo, [string]$ManifestPath, [string]$PinnedRevision) {
+    $Manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+    $Fixture = $BuildInfo.server_fixture
+    $Hash = (Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($Fixture.manifest_path -cne 'testdata/sliver/server-fixture.json' -or $Fixture.manifest_sha256 -cne $Hash) {
+        throw 'Server fixture manifest changed since build.'
+    }
+    if ($Manifest.schema_version -ne 1 -or $Manifest.sliver_revision -cne $PinnedRevision -or
+        $Manifest.scope -cne 'server-only' -or [string]::IsNullOrWhiteSpace($Manifest.reason) -or
+        @($Manifest.patches).Count -ne 1 -or @($Fixture.files).Count -ne 1) {
+        throw 'Server fixture inventory does not match the pinned server-only override.'
+    }
+    if (($Fixture.manifest | ConvertTo-Json -Depth 6 -Compress) -cne ($Manifest | ConvertTo-Json -Depth 6 -Compress)) {
+        throw 'Recorded server fixture manifest does not match this checkout.'
+    }
+    $Patch = $Manifest.patches[0]
+    $File = $Fixture.files[0]
+    if ($Patch.path -cne 'server/c2/wireguard_bind_default.go' -or
+        $Patch.original_sha256 -cne '0391d1f1f989cfbd789326d062f480ea39141f47d8b77eaff5afcc77997650af' -or
+        $Patch.patched_sha256 -cne '4757465f86661f64c8e6b9f2a41518bd35eb9c4e53a7e154c5e4b8ee5f500a97' -or
+        $Patch.replace_from -cne 'return conn.NewDefaultBind()' -or $Patch.replace_to -cne 'return conn.NewStdNetBind()' -or
+        $File.path -cne $Patch.path -or $File.original_sha256 -cne $Patch.original_sha256 -or $File.patched_sha256 -cne $Patch.patched_sha256) {
+        throw 'Server fixture file provenance does not match the exact allowed StdNetBind override.'
+    }
+}
+
+Assert-ServerFixtureProvenance $Info (Join-Path $Root 'testdata/sliver/server-fixture.json') $Revision
 foreach ($Name in @('sliver-server.exe', 'sliver-e2e.exe')) {
     $Hash = (Get-FileHash -LiteralPath (Join-Path $BuildDirectory $Name) -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($Hash -cne $Info.binaries.$Name) { throw "Build checksum mismatch: $Name" }
