@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # Preserve the annotated tag instead of checkout's inferred SHA ref.
+          ref: ${{ github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require an annotated version tag on main
