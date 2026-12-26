@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_VERSION: ${{ github.ref_name }}
+  CGO_ENABLED: '0'
+
+jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require an annotated version tag on main
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          test "$REF_TYPE" = tag
+          [[ "$RELEASE_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$(git cat-file -t "refs/tags/$RELEASE_VERSION")" = tag
+          test "$(git rev-parse "refs/tags/$RELEASE_VERSION^{commit}")" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+  tests:
+    name: Release validation
+    needs: validate
+    uses: ./.github/workflows/e2e.yml
+
+  builds:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {goos: linux, goarch: '386', extension: ''}
+          - {goos: linux, goarch: amd64, extension: ''}
+          - {goos: linux, goarch: arm64, extension: ''}
+          - {goos: darwin, goarch: amd64, extension: ''}
+          - {goos: darwin, goarch: arm64, extension: ''}
+          - {goos: windows, goarch: '386', extension: '.exe'}
+          - {goos: windows, goarch: amd64, extension: '.exe'}
+          - {goos: windows, goarch: arm64, extension: '.exe'}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify committed loaders
+        working-directory: internal/stage0
+        run: sha256sum --check SHA256SUMS
+      - name: Build versioned CLI without cgo
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w -X main.version=$RELEASE_VERSION" \
+            -o "dist/churro_${GOOS}-${GOARCH}${EXTENSION}" ./cli
+      - name: Check release version
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: test "$(./dist/churro_linux-amd64 --version)" = "churro version $RELEASE_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/churro_${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.extension }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub release
+    needs: [validate, tests, builds]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: build-*
+          path: release
+          merge-multiple: true
+      - name: Verify complete asset set and create checksums
+        working-directory: release
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/expected-binaries" <<'EOF'
+          churro_darwin-amd64
+          churro_darwin-arm64
+          churro_linux-386
+          churro_linux-amd64
+          churro_linux-arm64
+          churro_windows-386.exe
+          churro_windows-amd64.exe
+          churro_windows-arm64.exe
+          EOF
+          find . -type f -printf '%P\n' | LC_ALL=C sort > "$RUNNER_TEMP/actual-binaries"
+          diff -u "$RUNNER_TEMP/expected-binaries" "$RUNNER_TEMP/actual-binaries"
+          while IFS= read -r file; do test -s "$file"; done < "$RUNNER_TEMP/expected-binaries"
+          sha256sum churro_* > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Upload, verify, and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_VERSION"
+          if gh release view "$tag" --json isDraft > "$RUNNER_TEMP/release-state.json"; then
+            is_draft=$(jq -r .isDraft "$RUNNER_TEMP/release-state.json")
+          else
+            cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          Prebuilt Churro CLI binaries for Linux (386, amd64, arm64), macOS (amd64, arm64), and Windows (386, amd64, arm64). These are converter host platforms; generated buffers execute only on Windows with the matching architecture.
+
+          All binaries include the tagged, verified embedded loaders and report version \`$tag\`. Verify downloads against \`SHA256SUMS\`.
+
+          Publication requires byte-identical loader regeneration with the pinned Zig version, Go tests, and the complete Windows language and Sliver loopback matrices on Server 2022/2025 (386/amd64) and Windows 11 ARM64. See the [release validation run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) and [compatibility limits](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#compatibility-and-limitations).
+
+          Source commit: \`$GITHUB_SHA\`.
+          EOF
+            gh release create "$tag" --verify-tag --draft --title "$tag" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
+            is_draft=true
+          fi
+
+          # A retry may replace draft assets, but never a published release.
+          if [ "$is_draft" = true ]; then
+            gh release upload "$tag" release/churro_* release/SHA256SUMS --clobber
+          fi
+
+          { cat "$RUNNER_TEMP/expected-binaries"; echo SHA256SUMS; } | LC_ALL=C sort > "$RUNNER_TEMP/expected-assets"
+          gh release view "$tag" --json assets --jq '.assets[].name' | LC_ALL=C sort > "$RUNNER_TEMP/actual-assets"
+          diff -u "$RUNNER_TEMP/expected-assets" "$RUNNER_TEMP/actual-assets"
+          verify_dir=$(mktemp -d "$RUNNER_TEMP/release-verify.XXXXXX")
+          gh release download "$tag" --dir "$verify_dir"
+          while IFS= read -r file; do
+            cmp "release/$file" "$verify_dir/$file"
+          done < "$RUNNER_TEMP/expected-assets"
+          (cd "$verify_dir" && sha256sum --check SHA256SUMS)
+
+          if [ "$is_draft" = true ]; then
+            gh release edit "$tag" --draft=false --prerelease=false --latest
+          fi
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = false
+          gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
