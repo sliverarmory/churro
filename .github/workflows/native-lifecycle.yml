@@ -1,0 +1,185 @@
+name: PE parser and native DLL lifecycle
+
+on:
+  push:
+    paths:
+      - pe.go
+      - pe_test.go
+      - go.mod
+      - Makefile
+      - .zig-version
+      - scripts/install-zig.sh
+      - scripts/zig-sha256.txt
+      - testdata/native-lifecycle/**
+      - .github/workflows/native-lifecycle.yml
+  pull_request:
+    paths:
+      - pe.go
+      - pe_test.go
+      - go.mod
+      - Makefile
+      - .zig-version
+      - scripts/install-zig.sh
+      - scripts/zig-sha256.txt
+      - testdata/native-lifecycle/**
+      - .github/workflows/native-lifecycle.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parser-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parser:
+    name: Parser Go ${{ matrix.go }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.25.6', '1.27.5']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Test parser on amd64 and 386
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          mkdir -p build/parser-results
+          go test -json pe.go pe_test.go | tee build/parser-results/amd64.jsonl
+          GOARCH=386 go test -json pe.go pe_test.go | tee build/parser-results/386.jsonl
+          go vet pe.go pe_test.go
+      - name: Fuzz parser without executing input images
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          go test -run '^$' -fuzz '^FuzzParseDLL$' -fuzztime=30s pe.go pe_test.go 2>&1 | tee build/parser-results/fuzz.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parser-results-go-${{ matrix.go }}
+          path: |
+            build/parser-results/*
+            testdata/fuzz/FuzzParseDLL/*
+          if-no-files-found: error
+
+  fixtures:
+    name: Build native fixtures ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ['386', amd64, arm64]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install pinned Zig
+        run: |
+          bash scripts/install-zig.sh "$RUNNER_TEMP/zig"
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+      - name: Cross-build ordinary DLLs and native host
+        run: bash testdata/native-lifecycle/build.sh '${{ matrix.arch }}' build/native-lifecycle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-lifecycle-windows-${{ matrix.arch }}
+          path: build/native-lifecycle/*
+          if-no-files-found: error
+
+  windows:
+    name: Native lifecycle ${{ matrix.arch }} on ${{ matrix.os }}
+    needs: fixtures
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, arch: '386'}
+          - {os: windows-2022, arch: amd64}
+          - {os: windows-2025, arch: '386'}
+          - {os: windows-2025, arch: amd64}
+          - {os: windows-11-arm, arch: arm64}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Test parser in the Windows target architecture
+        shell: pwsh
+        env:
+          CGO_ENABLED: '0'
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          New-Item -ItemType Directory -Force build/parser-results | Out-Null
+          go test -json pe.go pe_test.go | Tee-Object build/parser-results/results.jsonl
+          if ($LASTEXITCODE -ne 0) { throw "Parser tests failed with exit code $LASTEXITCODE" }
+      - uses: actions/download-artifact@v5
+        with:
+          name: native-lifecycle-windows-${{ matrix.arch }}
+          path: build/native-lifecycle
+      - name: Execute standard Windows DLL lifecycle cases
+        shell: pwsh
+        run: ./testdata/native-lifecycle/run.ps1 -BuildDirectory build/native-lifecycle -Architecture '${{ matrix.arch }}' -ResultsDirectory build/native-results -TimeoutSeconds 20
+      - name: Execute lifecycle cases under Windows PowerShell 5.1
+        if: matrix.os == 'windows-2022' && matrix.arch == 'amd64'
+        shell: powershell
+        run: ./testdata/native-lifecycle/run.ps1 -BuildDirectory build/native-lifecycle -Architecture amd64 -ResultsDirectory build/native-results-ps51 -TimeoutSeconds 20
+      - name: Publish observed coverage
+        if: always()
+        shell: pwsh
+        env:
+          CHECK_PS51: ${{ matrix.os == 'windows-2022' && matrix.arch == 'amd64' }}
+        run: |
+          $directories = @('build/native-results')
+          if ($env:CHECK_PS51 -eq 'true') { $directories += 'build/native-results-ps51' }
+          foreach ($directory in $directories) {
+            if (-not (Test-Path "$directory/coverage.md")) {
+              throw "Native lifecycle coverage was not produced: $directory"
+            }
+            Get-Content "$directory/coverage.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+            $coverage = Get-Content "$directory/coverage.json" -Raw | ConvertFrom-Json
+            if ($coverage.required -ne 6 -or $coverage.passed -ne 6 -or $coverage.failed -ne 0 -or $coverage.not_run -ne 0 -or @($coverage.cases).Count -ne 6) {
+              throw "Native lifecycle coverage is incomplete or contains failures: $directory"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-lifecycle-results-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            build/native-results/*
+            build/native-results-ps51/*
+            build/parser-results/*
+            build/native-lifecycle/toolchains.txt
+            build/native-lifecycle/SHA256SUMS
+          if-no-files-found: error
+
+  complete:
+    name: Require parser and native runtime coverage
+    if: always()
+    needs: [parser, fixtures, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          PARSER: ${{ needs.parser.result }}
+          FIXTURES: ${{ needs.fixtures.result }}
+          WINDOWS: ${{ needs.windows.result }}
+        run: |
+          test "$PARSER" = success
+          test "$FIXTURES" = success
+          test "$WINDOWS" = success

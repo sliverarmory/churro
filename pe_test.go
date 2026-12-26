@@ -355,6 +355,16 @@ func TestImportValidation(t *testing.T) {
 				{"IAT outside image", func(f *testDLL) { f.put32(0x710, 0xfffffffc) }},
 				{"lookup outside image", func(f *testDLL) { f.put32(0x700, 0xfffffffc) }},
 				{"empty imported symbol", func(f *testDLL) { f.b[0x7a2] = 0 }},
+				{"unbacked import hint", func(f *testDLL) {
+					// The symbol string is backed, but its preceding hint is in
+					// the RVA gap before .rdata. Both belong to one import record.
+					f.pointer(0x760, 0x1ffe)
+					copy(f.b[0x600:], "GetCurrentProcessId\x00")
+				}},
+				{"partially unbacked import hint", func(f *testDLL) {
+					f.pointer(0x760, 0x1fff)
+					copy(f.b[0x601:], "GetCurrentProcessId\x00")
+				}},
 				{"malformed import ordinal", func(f *testDLL) { f.pointer(0x760, uint64(1)<<(f.ptr*8-1)|0x10007) }},
 				{"unterminated thunk array", func(f *testDLL) { f.put32(0x700, uint32(0x2400-f.ptr)); f.pointer(0xa00-f.ptr, 0x21a0) }},
 			} {

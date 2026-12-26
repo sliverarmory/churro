@@ -392,6 +392,9 @@ func (p *peImage) validateImports() error {
 				if v > uint64(^uint32(0))-2 {
 					return fmt.Errorf("invalid DLL: import name RVA overflow")
 				}
+				if _, err := p.raw(uint32(v), 2); err != nil {
+					return err
+				}
 				name, err := p.cstring(uint32(v) + 2)
 				if err != nil {
 					return err
