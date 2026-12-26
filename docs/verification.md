@@ -1,4 +1,16 @@
-# Verification — 2026-12-24 UTC
+# Verification
+
+Current scoped results are recorded in
+[PE parser and native DLL lifecycle verification](parser-native-verification.md),
+with a [machine-readable record](parser-native-verification.json). Those checks
+cover parser validation and standard Windows DLL lifecycle using benign
+fixtures; they do not establish completion of Phase 3 or custom-loader testing.
+
+## Historical verification — 2026-12-24 UTC
+
+The pre-existing records below are retained for context and were not rerun as
+part of the scoped parser/native lifecycle validation. Any Phase 3 totals below
+are historical claims, not results established by the current scoped run.
 
 The baseline implementation passed **84/84 end-to-end cases** on two GOAD Windows
 versions. Phase 1 subsequently passed **66/66 cases** on Server 2019: 33 amd64
