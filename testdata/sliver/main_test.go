@@ -55,6 +55,29 @@ func TestNativeCompilerIsolation(t *testing.T) {
 	}
 }
 
+func TestUnloadLogComplete(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "runner.log")
+	complete := "CHURRO_RUNNER_RETURNED=0\r\nCHURRO_UNLOAD_BEGIN\r\nCHURRO_UNLOAD_END=0\r\nCHURRO_UNLOAD_AGAIN=1\r\nCHURRO_HANDLER_REMOVED\r\nCHURRO_BUFFER_FREED\r\n"
+	for _, tc := range []struct {
+		log      string
+		complete bool
+		valid    bool
+	}{
+		{"", false, true},
+		{complete, true, true},
+		{complete + "CHURRO_UNLOAD_END=0\n", false, false},
+		{strings.Replace(complete, "CHURRO_UNLOAD_AGAIN=1", "CHURRO_UNLOAD_AGAIN=0", 1), false, true},
+	} {
+		if err := os.WriteFile(path, []byte(tc.log), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := unloadLogComplete(path)
+		if got != tc.complete || (err == nil) != tc.valid {
+			t.Errorf("log %q: complete=%v err=%v", tc.log, got, err)
+		}
+	}
+}
+
 func TestReportCannotHideCleanupFailure(t *testing.T) {
 	cases, _ := matrixCases("mtls", "session")
 	for i := range cases {

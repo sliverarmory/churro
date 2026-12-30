@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "architectures": {
+    "386": {
+      "sections": [
+        {
+          "name": "HASH",
+          "start": 8192,
+          "end": 12288
+        },
+        {
+          "name": "CIPHER",
+          "start": 12288,
+          "end": 16384
+        },
+        {
+          "name": "DEPACK",
+          "start": 16384,
+          "end": 20480
+        },
+        {
+          "name": "MAIN",
+          "start": 20480,
+          "end": 28672
+        }
+      ],
+      "churro_unload_rva": 4647
+    },
+    "amd64": {
+      "sections": [
+        {
+          "name": "HASH",
+          "start": 16384,
+          "end": 20480
+        },
+        {
+          "name": "CIPHER",
+          "start": 8192,
+          "end": 12288
+        },
+        {
+          "name": "DEPACK",
+          "start": 12288,
+          "end": 16384
+        },
+        {
+          "name": "MAIN",
+          "start": 20480,
+          "end": 28672
+        }
+      ],
+      "churro_unload_rva": 29361
+    },
+    "arm64": {
+      "sections": [
+        {
+          "name": "HASH",
+          "start": 16384,
+          "end": 20480
+        },
+        {
+          "name": "CIPHER",
+          "start": 8192,
+          "end": 12288
+        },
+        {
+          "name": "DEPACK",
+          "start": 12288,
+          "end": 16384
+        },
+        {
+          "name": "MAIN",
+          "start": 20480,
+          "end": 28672
+        }
+      ],
+      "churro_unload_rva": 29284
+    }
+  }
+}

@@ -42,7 +42,7 @@ func TestEmbeddedLayoutAndProvenance(t *testing.T) {
 	if m.Compiler != "zig "+strings.TrimSpace(string(pin)) {
 		t.Fatalf("compiler provenance differs from pin: %s", m.Compiler)
 	}
-	if len(m.Sources) != 3 || len(m.Blobs) != 3 {
+	if len(m.Sources) != 5 || len(m.Blobs) != 3 {
 		t.Fatal("incomplete provenance")
 	}
 	for name, hash := range m.Sources {
@@ -82,6 +82,50 @@ func TestEmbeddedLayoutAndProvenance(t *testing.T) {
 	}
 	if _, err := Blob("arm"); err == nil {
 		t.Fatal("unsupported architecture accepted")
+	}
+}
+
+func TestSectionEncryptionAndUnloadLayout(t *testing.T) {
+	keys := [4]byte{0x11, 0, 0x45, 0x67}
+	for _, arch := range []string{"386", "amd64", "arm64"} {
+		t.Run(arch, func(t *testing.T) {
+			loader, err := Blob(arch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plain := append([]byte(nil), loader...)
+			copy(plain[len(plain)-4:], keys[:])
+			if err := EncryptSections(arch, loader, keys); err != nil {
+				t.Fatal(err)
+			}
+			layout := layouts.Architectures[arch]
+			unloadRVA, err := UnloadRVA(arch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(layout.Sections) != 4 || layout.ChurroUnloadRVA == nil || *layout.ChurroUnloadRVA != unloadRVA {
+				t.Fatalf("invalid embedded layout: %+v", layout)
+			}
+			for i, section := range layout.Sections {
+				for at := section.Start; at < section.End; at++ {
+					if loader[at] != plain[at]^keys[i] {
+						t.Fatalf("%s byte %#x was not encrypted", section.Name, at)
+					}
+				}
+			}
+			if err := EncryptSections(arch, loader, keys); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(loader, plain) {
+				t.Fatal("second encryption pass did not restore the plaintext loader")
+			}
+		})
+	}
+	if err := EncryptSections("arm", nil, keys); err == nil {
+		t.Fatal("unsupported architecture accepted")
+	}
+	if err := EncryptSections("amd64", make([]byte, ConfigSize-1), keys); err == nil {
+		t.Fatal("short loader accepted")
 	}
 }
 

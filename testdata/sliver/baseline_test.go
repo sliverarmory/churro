@@ -96,7 +96,7 @@ func TestBaselineReportKeepsSeparateRequiredCounts(t *testing.T) {
 	if err := json.Unmarshal(data, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Required != 28 || report.Passed != 28 || report.Status != "fail" || !report.Baselines.Enabled || report.Baselines.Required != 4 || report.Baselines.NotRun != 4 || len(report.Baselines.Cases) != 4 {
+	if report.Required != 68 || report.Passed != 68 || report.Status != "fail" || !report.Baselines.Enabled || report.Baselines.Required != 4 || report.Baselines.NotRun != 4 || len(report.Baselines.Cases) != 4 {
 		t.Fatalf("incorrect separate totals: %+v", report)
 	}
 	prepareLibraryBaselines(cases, false)

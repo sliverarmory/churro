@@ -22,6 +22,7 @@ type caseResult struct {
 	ImplantName     string `json:"implant_name,omitempty"`
 	PID             int    `json:"pid,omitempty"`
 	PingNonce       int32  `json:"ping_nonce,omitempty"`
+	Unloaded        bool   `json:"unloaded,omitempty"`
 	LibraryBaseline string `json:"library_baseline,omitempty"`
 	baseline        *libraryBaselineResult
 }
@@ -50,7 +51,7 @@ func matrixCases(transports, modes string) ([]caseResult, error) {
 	var cases []caseResult
 	for _, transport := range selectedTransports {
 		for _, mode := range selectedModes {
-			for _, compression := range []string{"raw", "aplib", "raw-random", "aplib-random", "header", "decoy", "native"} {
+			for _, compression := range []string{"raw", "aplib", "raw-random", "aplib-random", "header", "decoy", "native", "sections", "sections-aplib", "sections-random", "sections-aplib-random", "scrub", "native-scrub", "unload", "unload-release", "native-unload", "unload-secured"} {
 				cases = append(cases, caseResult{Transport: transport, Mode: mode, Compression: compression, Status: "not_run"})
 			}
 		}

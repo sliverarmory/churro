@@ -3,20 +3,22 @@
 `stage0.c` is compiled once per target by `genstage0`. The checked-in images are
 build inputs; a normal Go consumer does not need Zig or cgo. Regenerate them from
 the repository root with `go generate ./...` using the exact `.zig-version` pin.
-Commit the C source, generated binaries, `SHA256SUMS`, and `provenance.json`
-together. The provenance records hashes of the C source, linker script,
-generator, and each emitted architecture without machine-specific paths or
-timestamps.
+Commit the C/assembly sources, generated binaries, `layout.json`, `SHA256SUMS`,
+and `provenance.json` together. The provenance records hashes of the C source,
+linker script, generator, assembly boundaries, and each emitted architecture
+without machine-specific paths or timestamps.
 
-The ELF compilation target provides position-independent code while explicit C
-attributes preserve the Windows ABI for the entrypoint, exports, and OS calls.
-Compilation and static linking are separate because Zig's static linking mode
-can otherwise disable PIC code generation. The generator rejects non-relative
+The 386 ELF compilation target provides position-independent code; amd64 and
+ARM64 use Windows COFF to emit native unwind metadata. Explicit C attributes
+preserve the Windows ABI for the entrypoint, exports, and OS calls. Compilation
+and linking are separate because Zig's static linking mode can otherwise disable
+PIC code generation. The generator rejects non-relative
 object relocations, unresolved symbols, final dynamic relocations, and allocated
 sections outside the extracted image. The amd64 compiler disables the SysV red
 zone; 386 realigns the incoming stack; ARM64 reserves x18 for Windows using
 Zig's explicit `-mcpu=generic+reserve_x18` feature as well as `-ffixed-x18`, and
-uses the tiny code model to avoid page-alignment-dependent ADRP references.
+uses the tiny code model for ELF and normalized ADR references for COFF to avoid
+page-alignment-dependent ADRP references.
 Zig 0.17.1's default CPU features override `-ffixed-x18` alone. The generator
 audits the actual ARM64 compiler assembly and rejects every x18/w18 reference
 except the explicit TEB-to-PEB load, so a compiler flag override cannot silently
@@ -30,18 +32,18 @@ required. The final 480 bytes are little-endian configuration:
 | --- | --- | --- |
 | 0 | 8 | `CHURRO01` |
 | 8 | 4 | Version `2` |
-| 12 | 4 | Flags: bit 0 AP32; bit 1 encryption; bit 2 header overwrite; bit 3 decoy; bit 4 native |
+| 12 | 4 | Flags: bit 0 AP32; bit 1 encryption; bit 2 headers; bit 3 decoy; bit 4 native; bit 5 sections; bit 6 unload; bit 7 scrub; bit 8 keep image |
 | 16 | 4 | Appended payload length |
 | 20 | 4 | Uncompressed DLL length |
 | 24 | 4 | Validated named-export RVA |
-| 28 | 4 | Reserved, zero |
+| 28 | 4 | Optional `churro_unload` RVA; zero otherwise |
 | 32 | 8 | Bootstrap hash IV |
 | 40 | 16 | Payload cipher key |
 | 56 | 16 | Payload cipher counter |
-| 72 | 8 | Decoded loader length when randomized; zero otherwise |
+| 72 | 8 | Loader length for all outputs |
 | 80 | 136 | Seventeen bootstrap module/API hashes |
 | 216 | 260 | Runtime decoy/native path, NUL terminated |
-| 476 | 4 | Reserved, zero |
+| 476 | 4 | Four encrypted-section XOR keys |
 
 Raw, AP32, or encrypted bytes immediately follow the descriptor. Payload
 encryption uses the legacy ARX-CTR construction with independent key/counter
@@ -69,10 +71,22 @@ Image views are created with `NtCreateSection`/`NtMapViewOfSection`, initially
 writable and executable. Page-file-backed views are `MEM_MAPPED`; decoy views
 are `MEM_IMAGE`. Native mode uses `LdrLoadDll` for normal loader registration.
 Relocations and imports are applied, and section access permissions replace the
-initial mapping. Optional header overwrite occurs before final protections. `FlushInstructionCache` precedes execution. Requested writable and
-executable sections retain both permissions. Payload unwind metadata is
+initial mapping. Optional header overwrite and metadata scrubbing occur before
+final protections. Four independently gated code groups can be encrypted between
+loader phases; active counts control nested use and final re-encryption.
+`FlushInstructionCache` precedes execution. Requested writable and executable
+sections retain both permissions. Payload and loader unwind metadata is
 registered on amd64/arm64 before TLS callbacks and `DllMain` run. The selected
 `void(void)` export then runs on the calling thread.
+
+With unload support, the loader retains a context containing section metadata,
+imports, image views, and both unwind tables. `churro_unload` runs process-detach
+TLS and `DllMain` notifications, deletes loader/payload unwind registrations,
+unloads dependencies, and unmaps the image or native module. The caller must
+ensure payload threads and callbacks have stopped before invoking it. With keep-image,
+manual image views or native modules remain resident for runtime threads;
+dependencies, loader unwind registrations, and scratch allocations are still
+released. Other native modules use Windows' normal unload semantics.
 
 Return codes are stable:
 
@@ -95,15 +109,16 @@ Return codes are stable:
 Successfully initialized images, dependencies, and unwind registrations remain
 resident because language runtimes can keep threads/callbacks after their
 export returns. Failed loads release acquired dependencies, allocation, and
-unwind registration. There is no unload API or automatic process-detach call.
+unwind registration. Without unload support there is no automatic process-detach
+call.
 
 TLS support is limited to process-attach callbacks. This loader does not
 allocate compiler static TLS slots, enroll the image in Windows' loader lists,
 or send thread-attach/thread-detach callbacks. Root-package validation rejects
 nontrivial TLS templates, but a zero template alone cannot prove that code has
 no static TLS accesses. Language fixtures therefore explicitly exercise the
-documented supported build configuration. Payload exceptions must be handled
-inside the payload; the raw loader itself has no Windows unwind registration.
+documented supported build configuration. Native COFF loader unwind metadata is
+registered on 64-bit targets so exceptions may cross the loader into its caller.
 The public converter rejects executables, managed DLLs, hybrid ARM64 images,
 and delay-import DLLs. It accepts ordinary native DLLs only.
 

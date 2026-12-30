@@ -1,4 +1,16 @@
-# Verification — 2026-12-24 UTC
+# Verification
+
+Current scoped results are recorded in
+[PE parser and native DLL lifecycle verification](parser-native-verification.md),
+with a [machine-readable record](parser-native-verification.json). Those checks
+cover parser validation and standard Windows DLL lifecycle using benign
+fixtures; they do not establish completion of Phase 3 or custom-loader testing.
+
+## Historical verification — 2026-12-24 UTC
+
+The pre-existing records below are retained for context and were not rerun as
+part of the scoped parser/native lifecycle validation. Any Phase 3 totals below
+are historical claims, not results established by the current scoped run.
 
 The baseline implementation passed **84/84 end-to-end cases** on two GOAD Windows
 versions. Phase 1 subsequently passed **66/66 cases** on Server 2019: 33 amd64
@@ -6,22 +18,30 @@ and 33 WoW64/386, adding raw/AP32 randomized modes at both offsets. The same VM
 also passed **16/16 Sliver loopback cases** and all four native DLL controls.
 Phase 2 passed **51/51 cases** on both amd64 and WoW64/386, adding section-backed,
 header-overwrite, decoy, and native-loader profiles. The same VM also passed
-**28/28 Sliver loopback cases** and all four native DLL controls. Each row used
-the same final loader sources and matching architecture artifacts;
-report hashes were compared with the local binaries after execution.
+**28/28 Sliver loopback cases** and all four native DLL controls. Phase 3 passed
+**113/113 cases** on both architectures with section encryption, native metadata
+scrubbing, explicit unload, and COFF unwind checks. The expanded Sliver matrix
+also passed **68/68 cases** on both architectures, including native scrub/unload
+and combined encryption modes. Each row used the same final loader sources and
+matching architecture artifacts; report hashes were compared with the local
+binaries after execution.
 
 | Windows host OS | Process architecture | Result |
 |---|---|---|
 | Server 2016 Standard Evaluation, 10.0.14393 | amd64 | 21/21 passed |
 | Server 2016 Standard Evaluation, 10.0.14393 | 386 under WoW64 | 21/21 passed |
-| Server 2019 Datacenter Evaluation, 10.0.17763 | amd64 | 21/21 baseline, 33/33 Phase 1 |
-| Server 2019 Datacenter Evaluation, 10.0.17763 | 386 under WoW64 | 21/21 baseline, 33/33 Phase 1 |
+| Server 2019 Datacenter Evaluation, 10.0.17763 | amd64 | 21/21 baseline, 33/33 Phase 1, 51/51 Phase 2, 113/113 Phase 3 |
+| Server 2019 Datacenter Evaluation, 10.0.17763 | 386 under WoW64 | 21/21 baseline, 33/33 Phase 1, 51/51 Phase 2, 113/113 Phase 3 |
 
 The baseline-only [sanitized machine-readable record](verification.json) retains
 every baseline case, exit status, timestamp, OS version, input/output hash, and
 loader provenance. Phase 1 `coverage.json` reports are retained locally under
-`build/results/windows-amd64-phase1-fixed/` and `windows-386-phase1/`. Hostnames,
-addresses, account names, and credentials are excluded. Original baseline
+`build/results/windows-amd64-phase1-fixed/` and `windows-386-phase1/`; Phase 3
+reports are under `build/results/windows-amd64-phase3-final5/` and
+`windows-386-phase3-final5/`; Sliver reports are under
+`build/results/windows-sliver-phase3-sync5-amd64/` and
+`windows-sliver-phase3-sync5-386/`. Hostnames, addresses, account names, and
+credentials are excluded. Original baseline
 stdout/stderr and generated-file hashes are retained locally under
 `build/results/final-server{2016,2019}-{386,amd64}/`.
 
@@ -65,14 +85,14 @@ Final embedded loader SHA-256:
 
 | Architecture | Bytes | SHA-256 |
 |---|---:|---|
-| 386 | 16,384 | `acbaadf6e8b27ac2db8ef1eddda5356ee60aec883e8291f47fce01a838aed8bd` |
-| amd64 | 16,384 | `267c565fb72031fe36a3d885e385c687b1df1635b33a2a94bd61ddb6545dcfb6` |
-| arm64 | 16,384 | `eab3aa491117fb766cae9de48f940480bc8a1ab6d008296c5fa62b49dd7fe940` |
+| 386 | 32,768 | `da730bfccb315269542c0912e7d46bb701e6064bf2e227ab5bdc012458d92325` |
+| amd64 | 53,248 | `22b9467ae738be38c5a5ede68c3791f4203e6a5edab3f5191370ea3cedad7e56` |
+| arm64 | 53,248 | `db6398a7c4a04e9953e0833df798b8b74e72f0da80f6f135fd71310a55315496` |
 
-ARM64 has **not** been executed locally in this validation session: no native
-ARM64 GOAD machine was available. Windows 10/11 and Server 2022/2025 have not
-been exercised locally. The checked-in workflow configures Server 2022/2025
-amd64/386 and Windows 11 ARM64 execution, but no remote Actions run was started
-or claimed successful. These coverage gaps remain distinct from successful
+The full custom-loader Phase 3 matrix has **not** been executed locally on ARM64:
+no native ARM64 GOAD machine was available. Windows 10/11 and Server 2022/2025
+were exercised by the separate scoped parser/native-lifecycle Actions run, not
+by the full custom-loader matrix. The checked-in workflows configure those
+additional targets. These coverage gaps remain distinct from successful
 cross-compilation. See [README](../README.md#compatibility-and-limitations) for
 the input/runtime limitations.
