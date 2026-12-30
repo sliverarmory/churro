@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/bishopfox/sliver/protobuf/clientpb"
 )
 
 func TestNativeTargetProof(t *testing.T) {
@@ -55,6 +57,29 @@ func TestNativeCompilerIsolation(t *testing.T) {
 	}
 }
 
+func TestKillTaskDelivered(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		task      *clientpb.BeaconTask
+		delivered bool
+		valid     bool
+	}{
+		{"pending", &clientpb.BeaconTask{BeaconID: "beacon", Description: "KillReq", State: "pending"}, false, true},
+		{"sent", &clientpb.BeaconTask{BeaconID: "beacon", Description: "KillReq", State: "sent", SentAt: 1}, true, true},
+		{"sent without timestamp", &clientpb.BeaconTask{BeaconID: "beacon", Description: "KillReq", State: "sent"}, false, false},
+		{"completed", &clientpb.BeaconTask{BeaconID: "beacon", Description: "KillReq", State: "completed", CompletedAt: 1}, true, true},
+		{"wrong beacon", &clientpb.BeaconTask{BeaconID: "other", Description: "KillReq", State: "pending"}, false, false},
+		{"canceled", &clientpb.BeaconTask{BeaconID: "beacon", Description: "KillReq", State: "canceled"}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			delivered, err := killTaskDelivered(tc.task, "beacon")
+			if delivered != tc.delivered || (err == nil) != tc.valid {
+				t.Fatalf("delivered=%t err=%v", delivered, err)
+			}
+		})
+	}
+}
+
 func TestUnloadLogComplete(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runner.log")
 	complete := "CHURRO_RUNNER_RETURNED=0\r\nCHURRO_UNLOAD_BEGIN\r\nCHURRO_UNLOAD_END=0\r\nCHURRO_UNLOAD_AGAIN=1\r\nCHURRO_HANDLER_REMOVED\r\nCHURRO_BUFFER_FREED\r\n"
@@ -65,6 +90,7 @@ func TestUnloadLogComplete(t *testing.T) {
 	}{
 		{"", false, true},
 		{complete, true, true},
+		{strings.Replace(complete, "CHURRO_RUNNER_RETURNED=0", "CHURRO_UNLOAD_ASYNC=1", 1), true, true},
 		{complete + "CHURRO_UNLOAD_END=0\n", false, false},
 		{strings.Replace(complete, "CHURRO_UNLOAD_AGAIN=1", "CHURRO_UNLOAD_AGAIN=0", 1), false, true},
 	} {

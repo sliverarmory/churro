@@ -338,11 +338,26 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		killCtx, killCancel := context.WithTimeout(ctx, 10*time.Second)
 		defer killCancel()
 		target.Timeout = int64(5 * time.Second)
-		if _, err := rpc.Kill(killCtx, &sliverpb.KillReq{Force: c.Mode == "beacon", Request: target}); err != nil {
+		if _, err := rpc.Kill(killCtx, &sliverpb.KillReq{Request: target}); err != nil {
 			return fmt.Errorf("stop implant for unload: %w", err)
 		}
 		unloadCtx, unloadCancel := context.WithTimeout(ctx, 120*time.Second)
 		defer unloadCancel()
+		if c.Mode == "beacon" {
+			if err := waitForKillDelivery(unloadCtx, rpc, runner, target.BeaconID); err != nil {
+				return err
+			}
+			select {
+			case <-unloadCtx.Done():
+				return unloadCtx.Err()
+			case <-time.After(250 * time.Millisecond):
+			}
+		} else if err := waitForRunnerReturn(unloadCtx, runner, filepath.Join(logDir, "runner.log")); err != nil {
+			return err
+		}
+		if err := signalUnload(unloadCtx, runner.cmd.Process.Pid); err != nil {
+			return err
+		}
 		if err := waitForUnload(unloadCtx, runner, filepath.Join(logDir, "runner.log")); err != nil {
 			return err
 		}
@@ -353,6 +368,87 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 
 func isUnloadProfile(profile string) bool {
 	return strings.HasPrefix(profile, "unload") || profile == "native-unload"
+}
+
+func killTaskDelivered(task *clientpb.BeaconTask, beaconID string) (bool, error) {
+	if task == nil || task.BeaconID != beaconID || task.Description != "KillReq" {
+		return false, errors.New("kill beacon task correlation mismatch")
+	}
+	switch task.State {
+	case "pending":
+		return false, nil
+	case "sent":
+		if task.SentAt <= 0 {
+			return false, errors.New("kill task is sent without a delivery timestamp")
+		}
+		return true, nil
+	case "completed":
+		if task.CompletedAt <= 0 {
+			return false, errors.New("kill task is completed without a completion timestamp")
+		}
+		return true, nil
+	default:
+		return false, fmt.Errorf("unexpected kill task state %q", task.State)
+	}
+}
+
+func waitForKillDelivery(ctx context.Context, rpc rpcpb.SliverRPCClient, runner *process, beaconID string) error {
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		pollCtx, pollCancel := context.WithTimeout(ctx, 5*time.Second)
+		tasks, err := rpc.GetBeaconTasks(pollCtx, &clientpb.Beacon{ID: beaconID})
+		pollCancel()
+		if err != nil {
+			return fmt.Errorf("fetch kill task: %w", err)
+		}
+		found := false
+		for _, task := range tasks.GetTasks() {
+			if task.GetDescription() != "KillReq" {
+				continue
+			}
+			delivered, err := killTaskDelivered(task, beaconID)
+			if err != nil {
+				return err
+			}
+			if delivered {
+				return nil
+			}
+			found = true
+		}
+		if err := runner.alive(); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for kill delivery (task found=%t): %w", found, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+func waitForRunnerReturn(ctx context.Context, runner *process, logPath string) error {
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		data, err := os.ReadFile(logPath)
+		if err != nil {
+			return fmt.Errorf("read runner return evidence: %w", err)
+		}
+		for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+			if line == "CHURRO_RUNNER_RETURNED=0" {
+				return nil
+			}
+		}
+		if err := runner.alive(); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for session export return: %w", ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 func unloadLogComplete(path string) (bool, error) {

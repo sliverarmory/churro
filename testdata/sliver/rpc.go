@@ -162,7 +162,7 @@ func waitForTarget(ctx context.Context, rpc rpcpb.SliverRPCClient, server, runne
 			if err := validateConnection(transport, activeC2, l); err != nil {
 				return nil, err
 			}
-			request := &commonpb.Request{Timeout: int64(20 * time.Second)}
+			request := &commonpb.Request{Timeout: int64(60 * time.Second)}
 			if mode == "beacon" {
 				request.Async, request.BeaconID = true, id
 			} else {
@@ -190,7 +190,7 @@ func pingTarget(ctx context.Context, rpc rpcpb.SliverRPCClient, server, runner *
 	if err := processesAlive(server, runner); err != nil {
 		return err
 	}
-	callCtx, callCancel := context.WithTimeout(ctx, 20*time.Second)
+	callCtx, callCancel := context.WithTimeout(ctx, 60*time.Second)
 	response, err := rpc.Ping(callCtx, &sliverpb.Ping{Nonce: pingNonce, Request: request})
 	callCancel()
 	if err != nil {

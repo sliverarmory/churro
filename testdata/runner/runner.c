@@ -202,8 +202,12 @@ static DWORD WINAPI async_unload_worker(LPVOID parameter) {
     } else if (GetLastError() != ERROR_FILE_NOT_FOUND) {
         failed = failure("OpenFileMapping") || failed;
     }
+    if (swprintf(name, 64, L"Local\\ChurroUnload-%lu", GetCurrentProcessId()) < 0) ExitProcess(1);
+    HANDLE release = CreateEventW(NULL, TRUE, FALSE, name);
+    if (!release) failed = failure("CreateEvent") || failed;
     fputs("CHURRO_UNLOAD_ASYNC=1\n", stderr);
-    Sleep(10000);
+    if (release && WaitForSingleObject(release, INFINITE) != WAIT_OBJECT_0) failed = failure("WaitForSingleObject") || failed;
+    if (release && !CloseHandle(release)) failed = failure("CloseHandle") || failed;
     failed = check_outer_memory(state->blob, state->length) || failed;
     fputs("CHURRO_UNLOAD_BEGIN\n", stderr);
     unsigned char *unload = state->blob + (state->randomized ? RANDOMIZED_DECODER_SIZE : 0) + unload_rva;

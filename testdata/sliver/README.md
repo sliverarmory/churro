@@ -27,10 +27,11 @@ Every case requires registration with the generated name, actual runner PID,
 Windows OS, requested architecture, transport, and exact configured endpoint,
 then an exact Ping nonce reply. Beacon cases must retrieve the completed task,
 verify its identity and completion timestamp, and decode its response. Queued
-or sent tasks do not pass. Unload profiles additionally require the runner's
-entry return or active-export marker, one explicit unload, a second `BAD_CONFIG`
-result, and final cleanup markers. Runner/server exits, timeouts, failed cleanup, and missing cases fail
-the run. Later cases still run after a case failure.
+or sent tasks do not pass. Unload profiles wait for a session export return or
+beacon Kill delivery, signal a named event, and require one explicit unload, a
+second `BAD_CONFIG` result, and final cleanup markers. Runner/server exits,
+timeouts, failed cleanup, and missing cases fail the run. Later cases still run
+after a case failure.
 
 All callback URLs use `127.0.0.1`; mTLS/HTTP and the operator listener bind to
 loopback. WireGuard is outside this repository's E2E scope and the daemon starts
