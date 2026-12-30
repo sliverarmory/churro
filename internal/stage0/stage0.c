@@ -210,8 +210,6 @@ static void cache_sync(u8 *start, u8 *end) {
 #if defined(__aarch64__)
   uptr first = (uptr)start & ~(uptr)63, last = (uptr)end;
   for (uptr p = first; p < last; p += 64) __asm__ volatile("dc cvau, %0" :: "r"(p) : "memory");
-  __asm__ volatile("dsb ish" ::: "memory");
-  for (uptr p = first; p < last; p += 64) __asm__ volatile("ic ivau, %0" :: "r"(p) : "memory");
   __asm__ volatile("dsb ish; isb" ::: "memory");
 #else
   (void)start; (void)end;

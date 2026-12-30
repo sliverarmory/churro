@@ -130,8 +130,13 @@ static void check_scrubbed_metadata(void) {
     if (!scrubbed) exit(14);
 }
 
+static const char *optional_environment(const char *name) {
+    const char *value = getenv(name);
+    return value && *value ? value : NULL;
+}
+
 static void check_image_expectations(void) {
-    const char *expected_type = getenv("CHURRO_EXPECT_TYPE");
+    const char *expected_type = optional_environment("CHURRO_EXPECT_TYPE");
     if (expected_type) {
         DWORD expected;
         if (!strcmp(expected_type, "mapped")) expected = MEM_MAPPED;
@@ -152,7 +157,7 @@ static void check_image_expectations(void) {
         }
     }
 
-    const char *expected_header = getenv("CHURRO_EXPECT_HEADER");
+    const char *expected_header = optional_environment("CHURRO_EXPECT_HEADER");
     if (expected_header) {
         int zero;
         if (!strcmp(expected_header, "zero")) zero = 1;
@@ -169,9 +174,9 @@ static void check_image_expectations(void) {
         }
     }
 
-    if (getenv("CHURRO_EXPECT_SCRUB")) check_scrubbed_metadata();
+    if (optional_environment("CHURRO_EXPECT_SCRUB")) check_scrubbed_metadata();
 
-    const char *native_path = getenv("CHURRO_NATIVE_PATH");
+    const char *native_path = optional_environment("CHURRO_NATIVE_PATH");
     if (native_path && *native_path) {
         HMODULE native = GetModuleHandleA(native_path);
         if (!native) {
@@ -212,7 +217,7 @@ __declspec(dllexport) void __cdecl StartW(void) {
         fputs("C unwind table missing or wrong image base\n", stderr);
         exit(7);
     }
-    if (getenv("CHURRO_EXPECT_UNWIND")) {
+    if (optional_environment("CHURRO_EXPECT_UNWIND")) {
         DWORD64 loader_base = 0;
         PRUNTIME_FUNCTION loader = RtlLookupFunctionEntry((DWORD64)(ULONG_PTR)__builtin_return_address(0), &loader_base, NULL);
         if (!loader || !loader_base) {
@@ -221,8 +226,8 @@ __declspec(dllexport) void __cdecl StartW(void) {
         }
     }
 #endif
-    if (getenv("CHURRO_RAISE_EXCEPTION")) {
-        fprintf(stderr, "CHURRO_RAISE_EXCEPTION=%s\n", getenv("CHURRO_RAISE_EXCEPTION"));
+    if (optional_environment("CHURRO_RAISE_EXCEPTION")) {
+        fprintf(stderr, "CHURRO_RAISE_EXCEPTION=%s\n", optional_environment("CHURRO_RAISE_EXCEPTION"));
         RaiseException(0xC0000005, 0, 0, NULL);
     }
     slot = TlsAlloc();

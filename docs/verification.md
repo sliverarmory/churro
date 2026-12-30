@@ -87,7 +87,7 @@ Final embedded loader SHA-256:
 |---|---:|---|
 | 386 | 32,768 | `da730bfccb315269542c0912e7d46bb701e6064bf2e227ab5bdc012458d92325` |
 | amd64 | 53,248 | `22b9467ae738be38c5a5ede68c3791f4203e6a5edab3f5191370ea3cedad7e56` |
-| arm64 | 53,248 | `db6398a7c4a04e9953e0833df798b8b74e72f0da80f6f135fd71310a55315496` |
+| arm64 | 53,248 | `ddb8d0e50a22d12523d3c4a63bd190ae5ecc4e00d512a0dd09191b8c494ac292` |
 
 The full custom-loader Phase 3 matrix has **not** been executed locally on ARM64:
 no native ARM64 GOAD machine was available. Windows 10/11 and Server 2022/2025
