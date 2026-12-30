@@ -20,7 +20,7 @@ func signalUnload(ctx context.Context, pid int) error {
 	default:
 	}
 	handle, err := windows.CreateEvent(nil, 1, 0, name)
-	if err != nil {
+	if err != nil && err != windows.ERROR_ALREADY_EXISTS {
 		return fmt.Errorf("create unload event: %w", err)
 	}
 	defer windows.CloseHandle(handle)
