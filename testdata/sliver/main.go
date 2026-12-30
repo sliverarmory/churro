@@ -344,19 +344,19 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		unloadCtx, unloadCancel := context.WithTimeout(ctx, 120*time.Second)
 		defer unloadCancel()
 		if c.Mode == "beacon" {
-			if err := waitForKillDelivery(unloadCtx, rpc, runner, target.BeaconID); err != nil {
+			if err := signalUnload(unloadCtx, runner.cmd.Process.Pid); err != nil {
 				return err
 			}
-			select {
-			case <-unloadCtx.Done():
-				return unloadCtx.Err()
-			case <-time.After(250 * time.Millisecond):
+			if err := waitForKillDelivery(unloadCtx, rpc, runner, target.BeaconID); err != nil {
+				return err
 			}
 		} else if err := waitForRunnerReturn(unloadCtx, runner, filepath.Join(logDir, "runner.log")); err != nil {
 			return err
 		}
-		if err := signalUnload(unloadCtx, runner.cmd.Process.Pid); err != nil {
-			return err
+		if c.Mode == "session" {
+			if err := signalUnload(unloadCtx, runner.cmd.Process.Pid); err != nil {
+				return err
+			}
 		}
 		if err := waitForUnload(unloadCtx, runner, filepath.Join(logDir, "runner.log")); err != nil {
 			return err

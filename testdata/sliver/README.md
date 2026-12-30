@@ -28,8 +28,8 @@ Windows OS, requested architecture, transport, and exact configured endpoint,
 then an exact Ping nonce reply. Beacon cases must retrieve the completed task,
 verify its identity and completion timestamp, and decode its response. Queued
 or sent tasks do not pass. Unload profiles wait for a session export return or
-beacon Kill delivery, signal a named event, and require one explicit unload, a
-second `BAD_CONFIG` result, and final cleanup markers. Runner/server exits,
+queue a beacon Kill, signal a named event, confirm Kill delivery, and require one
+explicit unload, a second `BAD_CONFIG` result, and final cleanup markers. Runner/server exits,
 timeouts, failed cleanup, and missing cases fail the run. Later cases still run
 after a case failure.
 
