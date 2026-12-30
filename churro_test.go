@@ -60,6 +60,9 @@ func TestDLLToShellcode(t *testing.T) {
 						t.Errorf("bootstrap hash %d was not patched", i)
 					}
 				}
+				if gotLen := binary.LittleEndian.Uint64(h[72:]); gotLen != uint64(len(loader)) {
+					t.Errorf("decoded loader length = %d; want %d", gotLen, len(loader))
+				}
 				payload := got[len(loader):]
 				if compress {
 					payload, err = aplib.DepackSafe(payload)
@@ -148,6 +151,10 @@ func TestDLLToShellcodeRuntimeProfiles(t *testing.T) {
 		{"headers", Options{HeaderOverwrite: true}, 4, ""},
 		{"decoy", Options{DecoyPath: `C:\Windows\System32\mshtml.dll`, HeaderOverwrite: true}, 12, `C:\Windows\System32\mshtml.dll`},
 		{"native", Options{NativePath: `C:\fixtures\library.dll`}, 16, `C:\fixtures\library.dll`},
+		{"sections", Options{SectionEncrypt: true}, 32, ""},
+		{"scrub", Options{ScrubMetadata: true}, 128, ""},
+		{"unload", Options{UnloadSupport: true}, 64, ""},
+		{"keep image", Options{UnloadSupport: true, KeepImage: true}, 320, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := DLLToShellcode(f.b, tc.options)
@@ -161,12 +168,16 @@ func TestDLLToShellcodeRuntimeProfiles(t *testing.T) {
 			if got := string(header[216 : 216+len(tc.path)]); got != tc.path {
 				t.Fatalf("path = %q, want %q", got, tc.path)
 			}
+			if got := binary.LittleEndian.Uint32(header[28:]); (got != 0) != tc.options.UnloadSupport {
+				t.Fatalf("unload RVA = %#x, support = %v", got, tc.options.UnloadSupport)
+			}
 		})
 	}
 	for _, options := range []Options{
 		{DecoyPath: `C:\Windows\System32\mshtml.dll`, NativePath: `C:\fixtures\library.dll`},
 		{DecoyPath: "bad\x00path"},
 		{NativePath: strings.Repeat("x", 260)},
+		{KeepImage: true},
 	} {
 		if out, err := DLLToShellcode(f.b, options); err == nil || out != nil {
 			t.Errorf("invalid runtime options %+v produced output", options)

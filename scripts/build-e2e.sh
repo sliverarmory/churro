@@ -50,10 +50,14 @@ done
 exec "$zig" cc -target "$target" "${args[@]}" -lunwind
 EOF
 chmod +x "$out/rust-link"
-"$out/cc" -O2 -Wall -Wextra -Werror -shared -o "$out/c.dll" "$root/testdata/e2e/c/library.c"
-"$out/cc" -O2 -Wall -Wextra -Werror -shared -DCHURRO_REJECT_ATTACH=1 \
+(
+    cd "$root"
+    CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath -o "$out/churro.exe" ./cli
+)
+"$out/cc" -O2 -fno-stack-protector -Wall -Wextra -Werror -shared -Wl,-e,ChurroDllEntry -o "$out/c.dll" "$root/testdata/e2e/c/library.c"
+"$out/cc" -O2 -fno-stack-protector -Wall -Wextra -Werror -shared -Wl,-e,ChurroDllEntry -DCHURRO_REJECT_ATTACH=1 \
     -o "$out/c-fail-init.dll" "$root/testdata/e2e/c/library.c"
-"$out/cc" -O2 -Wall -Wextra -Werror -o "$out/runner.exe" "$root/testdata/runner/runner.c"
+"$out/cc" -O2 -fms-extensions -Wall -Wextra -Werror -o "$out/runner.exe" "$root/testdata/runner/runner.c"
 (
     cd "$root"
     CC="$out/cc" CGO_ENABLED=1 GOOS=windows GOARCH="$arch" go build -trimpath -buildmode=c-shared -o "$out/go.dll" ./testdata/e2e/go

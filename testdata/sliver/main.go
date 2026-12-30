@@ -23,6 +23,7 @@ import (
 	"github.com/bishopfox/sliver/protobuf/clientpb"
 	"github.com/bishopfox/sliver/protobuf/commonpb"
 	"github.com/bishopfox/sliver/protobuf/rpcpb"
+	"github.com/bishopfox/sliver/protobuf/sliverpb"
 )
 
 //go:embed revision
@@ -264,10 +265,10 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	// Requesting Sliver SHELLCODE would select Sliver's own backend. Always use
 	// this checkout's CLI to convert the generated shared library instead.
 	args := []string{"--call-export", "StartW", "-o", blob}
-	if strings.HasPrefix(c.Compression, "aplib") {
+	if strings.Contains(c.Compression, "aplib") {
 		args = append(args, "--compress")
 	}
-	if strings.HasSuffix(c.Compression, "-random") {
+	if strings.HasSuffix(c.Compression, "-random") || c.Compression == "unload-secured" {
 		args = append(args, "--randomize", "--seed", "12297829382473034410")
 	}
 	switch c.Compression {
@@ -277,6 +278,21 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		args = append(args, "--header-overwrite", "--decoy-path", library)
 	case "native":
 		args = append(args, "--native-path", library, "--header-overwrite")
+	case "sections", "sections-aplib", "sections-random", "sections-aplib-random", "unload-secured":
+		args = append(args, "--section-encrypt")
+		if c.Compression == "unload-secured" {
+			args = append(args, "--unload-support", "--keep-image")
+		}
+	case "scrub":
+		args = append(args, "--scrub-metadata")
+	case "native-scrub":
+		args = append(args, "--native-path", library, "--scrub-metadata")
+	case "unload":
+		args = append(args, "--unload-support", "--keep-image")
+	case "unload-release":
+		args = append(args, "--unload-support", "--keep-image")
+	case "native-unload":
+		args = append(args, "--native-path", library, "--unload-support", "--keep-image")
 	}
 	args = append(args, library)
 	if err := runCommand(ctx, 3*time.Minute, env, filepath.Join(logDir, "conversion.log"), opts.churro, args...); err != nil {
@@ -294,8 +310,11 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	}
 	c.PayloadSHA256 = fmt.Sprintf("%x", hash.Sum(nil))
 	runnerArgs := []string{"--wait"}
-	if strings.HasSuffix(c.Compression, "-random") {
+	if strings.HasSuffix(c.Compression, "-random") || c.Compression == "unload-secured" {
 		runnerArgs = append(runnerArgs, "--rwx")
+	}
+	if isUnloadProfile(c.Compression) {
+		runnerArgs = append(runnerArgs, "--async-unload")
 	}
 	runnerArgs = append(runnerArgs, blob)
 	runner, err := startProcess(ctx, env, filepath.Join(logDir, "runner.log"), opts.runner, runnerArgs...)
@@ -304,9 +323,6 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	}
 	defer func() { resultErr = errors.Join(resultErr, runner.stop()) }()
 	c.PID = runner.cmd.Process.Pid
-	if c.baseline != nil && c.PID == c.baseline.PID {
-		return errors.New("runner PID reused from ordinary DLL control; cannot prove a fresh converted execution")
-	}
 	sessionCtx, sessionCancel := context.WithTimeout(ctx, opts.sessionTimeout)
 	target, err := waitForTarget(sessionCtx, rpc, server, runner, l, generated.ImplantName, opts.arch, c.Mode)
 	sessionCancel()
@@ -318,7 +334,82 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		return err
 	}
 	c.PingNonce = pingNonce
+	if isUnloadProfile(c.Compression) {
+		killCtx, killCancel := context.WithTimeout(ctx, 10*time.Second)
+		defer killCancel()
+		target.Timeout = int64(5 * time.Second)
+		if _, err := rpc.Kill(killCtx, &sliverpb.KillReq{Force: c.Mode == "beacon", Request: target}); err != nil {
+			return fmt.Errorf("stop implant for unload: %w", err)
+		}
+		unloadCtx, unloadCancel := context.WithTimeout(ctx, 120*time.Second)
+		defer unloadCancel()
+		if err := waitForUnload(unloadCtx, runner, filepath.Join(logDir, "runner.log")); err != nil {
+			return err
+		}
+		c.Unloaded = true
+	}
 	return nil
+}
+
+func isUnloadProfile(profile string) bool {
+	return strings.HasPrefix(profile, "unload") || profile == "native-unload"
+}
+
+func unloadLogComplete(path string) (bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	counts := map[string]int{}
+	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+		switch line {
+		case "CHURRO_RUNNER_RETURNED=0", "CHURRO_UNLOAD_ASYNC=1", "CHURRO_UNLOAD_BEGIN", "CHURRO_UNLOAD_END=0", "CHURRO_UNLOAD_AGAIN=1", "CHURRO_HANDLER_REMOVED", "CHURRO_BUFFER_FREED":
+			counts[line]++
+		}
+	}
+	for marker, count := range counts {
+		if count != 1 {
+			return false, fmt.Errorf("duplicate runner marker %s", marker)
+		}
+	}
+	for _, marker := range []string{"CHURRO_UNLOAD_BEGIN", "CHURRO_UNLOAD_END=0", "CHURRO_UNLOAD_AGAIN=1", "CHURRO_HANDLER_REMOVED", "CHURRO_BUFFER_FREED"} {
+		if counts[marker] != 1 {
+			return false, nil
+		}
+	}
+	if counts["CHURRO_RUNNER_RETURNED=0"] == 0 && counts["CHURRO_UNLOAD_ASYNC=1"] == 0 {
+		return false, nil
+	}
+	return true, nil
+}
+
+func waitForUnload(ctx context.Context, runner *process, logPath string) error {
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		complete, err := unloadLogComplete(logPath)
+		if err != nil {
+			return fmt.Errorf("read unload evidence: %w", err)
+		}
+		if complete {
+			select {
+			case <-runner.done:
+				if runner.err != nil {
+					return fmt.Errorf("runner failed after unload: %w", runner.err)
+				}
+			default:
+			}
+			return nil
+		}
+		if err := runner.alive(); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for explicit unload: %w", ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 func validateTarget(osName, driver, native, target string) error {

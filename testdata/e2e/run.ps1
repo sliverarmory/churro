@@ -63,7 +63,24 @@ function Invoke-CLI([string[]]$CliArguments, [string]$Log) {
     }
 }
 
-function Invoke-Runner([string]$Name, [string]$Language, [string]$Mode, [string[]]$RunnerArguments, [int]$ExpectedStatus = 0) {
+function Clear-ChurroEnvironment {
+    foreach ($Variable in @('CHURRO_EXPECT_TYPE', 'CHURRO_EXPECT_HEADER', 'CHURRO_NATIVE_PATH', 'CHURRO_EXPECT_UNWIND', 'CHURRO_RAISE_EXCEPTION', 'CHURRO_EXPECT_SCRUB')) {
+        [Environment]::SetEnvironmentVariable($Variable, $null)
+    }
+}
+
+function Invoke-Runner([string]$Name, [string]$Language, [string]$Mode, [string[]]$RunnerArguments,
+                       [int]$ExpectedStatus = 0, [string]$ExpectedType = '',
+                       [string]$ExpectedHeader = '', [string]$NativePath = '', [bool]$ExpectUnwind = $false) {
+    Clear-ChurroEnvironment
+    if ($Language -eq 'c') {
+        if ($ExpectedType) { $env:CHURRO_EXPECT_TYPE = $ExpectedType }
+        if ($ExpectedHeader) { $env:CHURRO_EXPECT_HEADER = $ExpectedHeader }
+        if ($NativePath) { $env:CHURRO_NATIVE_PATH = $NativePath }
+        if ($Mode -in @('scrub', 'native-scrub')) { $env:CHURRO_EXPECT_SCRUB = '1' }
+        if ($ExpectUnwind) { $env:CHURRO_EXPECT_UNWIND = '1' }
+        if ($Mode -eq 'exception') { $env:CHURRO_RAISE_EXCEPTION = '1' }
+    }
     $Stdout = Join-Path $ResultsDirectory "$Name.stdout.log"
     $Stderr = Join-Path $ResultsDirectory "$Name.stderr.log"
     $Watch = [Diagnostics.Stopwatch]::StartNew()
@@ -95,17 +112,30 @@ function Invoke-Runner([string]$Name, [string]$Language, [string]$Mode, [string[
         } elseif ($Output -match '(?m)^CHURRO_E2E_') {
             throw 'A rejected payload executed its success path'
         }
-        if ($Output -notmatch ('(?m)^CHURRO_RUNNER_RETURNED=' + $ExpectedStatus + '\r?$')) {
+        $ExpectedStatusValue = [int64]$ExpectedStatus -band [int64]0xffffffff
+        if ($ExpectedStatusValue -lt 0) { $ExpectedStatusValue += 4294967296 }
+        $ExpectedStatusText = [string]$ExpectedStatusValue
+        if ($Output -notmatch ('(?m)^CHURRO_RUNNER_RETURNED=' + $ExpectedStatusText + '\r?$')) {
             throw "Missing exact loader return status $ExpectedStatus"
         }
         if ($Output -notmatch ('(?m)^CHURRO_RUNNER_ARCH=' + $Architecture + '\r?$')) {
             throw "Runner architecture does not match requested $Architecture"
+        }
+        if ($Mode -like 'unload*' -or $Mode -eq 'native-unload') {
+            $ErrorOutput = [IO.File]::ReadAllText($Stderr)
+            $UnloadMarkers = @('CHURRO_UNLOAD_BEGIN', 'CHURRO_UNLOAD_END=0', 'CHURRO_UNLOAD_AGAIN=1', 'CHURRO_HANDLER_REMOVED', 'CHURRO_BUFFER_FREED')
+            if ($Language -eq 'c' -and $Mode -eq 'native-unload') { $UnloadMarkers += @('CHURRO_C_TLS_DETACH', 'CHURRO_C_DLL_DETACH') }
+            foreach ($Marker in $UnloadMarkers) {
+                $Count = [regex]::Matches($ErrorOutput, '(?m)^' + [regex]::Escape($Marker) + '\r?$').Count
+                if ($Count -ne 1) { throw "Missing or duplicate unload marker $Marker" }
+            }
         }
     } catch {
         $ErrorText = $_.Exception.Message
     } finally {
         $Watch.Stop()
         if ($Process) { $Process.Dispose() }
+        Clear-ChurroEnvironment
     }
     $Passed = $null -eq $ErrorText
     $Cases.Add([pscustomobject][ordered]@{
@@ -129,14 +159,28 @@ foreach ($Language in $Languages) {
         [pscustomobject]@{ Mode = 'header'; CliOptions = @('--header-overwrite'); Randomized = $false }
         [pscustomobject]@{ Mode = 'decoy'; CliOptions = @('--header-overwrite', '--decoy-path', $DecoyPath); Randomized = $false }
         [pscustomobject]@{ Mode = 'native'; CliOptions = @('--native-path', $Library, '--header-overwrite'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'sections'; CliOptions = @('--section-encrypt'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'sections-aplib'; CliOptions = @('--section-encrypt', '--compress'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'sections-random'; CliOptions = @('--section-encrypt', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
+        [pscustomobject]@{ Mode = 'sections-aplib-random'; CliOptions = @('--section-encrypt', '--compress', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
+        [pscustomobject]@{ Mode = 'scrub'; CliOptions = @('--scrub-metadata'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'native-scrub'; CliOptions = @('--native-path', $Library, '--scrub-metadata'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload'; CliOptions = @('--unload-support', '--keep-image'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload-release'; CliOptions = @('--unload-support'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'native-unload'; CliOptions = @('--native-path', $Library, '--unload-support'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload-secured'; CliOptions = @('--unload-support', '--section-encrypt', '--compress', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
+        [pscustomobject]@{ Mode = 'exception'; CliOptions = @(); Randomized = $false }
     )
     foreach ($Variant in $Variants) {
         $Mode = $Variant.Mode
+        if ($Mode -eq 'exception' -and $Language -ne 'c') { continue }
         $Blob = Join-Path $ResultsDirectory "$Language-$Mode.bin"
         $GenerateLog = Join-Path $ResultsDirectory "$Language-$Mode.generate.log"
         $GenerationError = $null
         try {
-            $CliArguments = @('--out', $Blob, '--entry', 'StartW') + @($Variant.CliOptions)
+            $CliOptions = @($Variant.CliOptions)
+            if ($Language -eq 'rust' -and $Mode -in @('unload-release', 'unload-secured')) { $CliOptions += '--keep-image' }
+            $CliArguments = @('--out', $Blob, '--entry', 'StartW') + $CliOptions
             $CliArguments += $Library
             $GenerateExit = Invoke-CLI $CliArguments $GenerateLog
             if ($GenerateExit -ne 0) { throw "CLI exited with code $GenerateExit" }
@@ -145,6 +189,22 @@ foreach ($Language in $Languages) {
             }
             $Hashes[[IO.Path]::GetFileName($Blob)] = (Get-FileHash -LiteralPath $Blob -Algorithm SHA256).Hash.ToLowerInvariant()
         } catch { $GenerationError = $_.Exception.Message }
+        $ExpectedType = 'mapped'
+        $ExpectedHeader = ''
+        $ExpectedNativePath = ''
+        if ($Mode -eq 'header') {
+            $ExpectedHeader = 'zero'
+        } elseif ($Mode -eq 'decoy') {
+            $ExpectedType = 'image'
+            $ExpectedHeader = 'decoy'
+        } elseif ($Mode -eq 'native') {
+            $ExpectedType = 'image'
+            $ExpectedHeader = 'zero'
+            $ExpectedNativePath = $Library
+        } elseif ($Mode -in @('native-scrub', 'native-unload')) {
+            $ExpectedType = 'image'
+            $ExpectedNativePath = $Library
+        }
         foreach ($Offset in @(0, 16)) {
             $Name = "$Language-$Mode-offset$Offset"
             if ($GenerationError) {
@@ -158,7 +218,9 @@ foreach ($Language in $Languages) {
                 $RunnerArguments = @('--offset', "$Offset")
                 if ($Variant.Randomized) { $RunnerArguments += '--rwx' }
                 $RunnerArguments += $Blob
-                Invoke-Runner $Name $Language $Mode $RunnerArguments
+                $ExpectedStatus = if ($Mode -eq 'exception' -and $Language -eq 'c') { 0xC0000005 } else { 0 }
+                Invoke-Runner $Name $Language $Mode $RunnerArguments -ExpectedType $ExpectedType `
+                    -ExpectedHeader $ExpectedHeader -NativePath $ExpectedNativePath -ExpectUnwind $true -ExpectedStatus $ExpectedStatus
             }
         }
     }
@@ -240,6 +302,7 @@ if ($Languages -contains 'rust') {
         Write-Host "$Name : $(if ($null -eq $ErrorText) { 'PASS' } else { 'FAIL: ' + $ErrorText })"
     }
 }
+Clear-ChurroEnvironment
 $Failed = @($Cases | Where-Object { -not $_.passed }).Count
 $Report = [ordered]@{
     environment = $Environment; hashes = $Hashes; total = $Cases.Count

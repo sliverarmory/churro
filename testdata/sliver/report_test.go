@@ -10,7 +10,7 @@ import (
 
 func TestMatrixCoverage(t *testing.T) {
 	cases, err := matrixCases("mtls,http", "session,beacon")
-	if err != nil || len(cases) != 28 {
+	if err != nil || len(cases) != 68 {
 		t.Fatalf("matrix: %d cases, %v", len(cases), err)
 	}
 	seen := make(map[string]bool)
@@ -20,14 +20,14 @@ func TestMatrixCoverage(t *testing.T) {
 		}
 		seen[c.name()] = true
 	}
-	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "http-beacon-aplib", "mtls-session-raw-random", "http-beacon-aplib-random", "mtls-session-header", "mtls-session-decoy", "http-beacon-native"} {
+	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "http-beacon-aplib", "mtls-session-raw-random", "http-beacon-aplib-random", "mtls-session-header", "mtls-session-decoy", "http-beacon-native", "mtls-session-sections", "http-beacon-sections-aplib-random", "mtls-session-scrub", "http-beacon-native-scrub", "http-beacon-unload", "mtls-session-unload-release", "http-beacon-native-unload", "mtls-session-unload-secured"} {
 		if !seen[name] {
 			t.Errorf("missing %s", name)
 		}
 	}
 	filtered, err := matrixCases("http", "beacon")
-	if err != nil || len(filtered) != 7 || filtered[0].Compression != "raw" || filtered[1].Compression != "aplib" || filtered[2].Compression != "raw-random" || filtered[3].Compression != "aplib-random" || filtered[4].Compression != "header" || filtered[5].Compression != "decoy" || filtered[6].Compression != "native" {
-		t.Fatalf("filter must retain both compression settings: %+v, %v", filtered, err)
+	if err != nil || len(filtered) != 17 || filtered[0].Compression != "raw" || filtered[1].Compression != "aplib" || filtered[2].Compression != "raw-random" || filtered[3].Compression != "aplib-random" || filtered[4].Compression != "header" || filtered[5].Compression != "decoy" || filtered[6].Compression != "native" || filtered[7].Compression != "sections" || filtered[8].Compression != "sections-aplib" || filtered[9].Compression != "sections-random" || filtered[10].Compression != "sections-aplib-random" || filtered[11].Compression != "scrub" || filtered[12].Compression != "native-scrub" || filtered[13].Compression != "unload" || filtered[14].Compression != "unload-release" || filtered[15].Compression != "native-unload" || filtered[16].Compression != "unload-secured" {
+		t.Fatalf("filter must retain every runtime profile: %+v, %v", filtered, err)
 	}
 	for _, invalid := range []string{"", "mtls,mtls", "dns", "wg", "mtls,"} {
 		if _, err := matrixCases(invalid, "session"); err == nil {
@@ -80,7 +80,7 @@ func TestCoverageRetainsFailuresAndMissingCases(t *testing.T) {
 	if err := json.Unmarshal(data, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Required != 28 || report.Passed != 1 || report.Failed != 1 || report.NotRun != 26 || len(report.Cases) != 28 {
+	if report.Required != 68 || report.Passed != 1 || report.Failed != 1 || report.NotRun != 66 || len(report.Cases) != 68 {
 		t.Fatalf("incorrect coverage: %+v", report)
 	}
 	md, err := os.ReadFile(filepath.Join(dir, "coverage.md"))

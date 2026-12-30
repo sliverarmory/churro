@@ -1,0 +1,656 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-26",
+  "scope": "PE parser validation of synthetic inputs and standard Windows DLL lifecycle with benign C fixtures; no custom-loader or Sliver execution",
+  "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+  "workflow": {
+    "run_id": 51883603279,
+    "url": "https://github.com/sliverarmory/churro/actions/runs/51883603279",
+    "conclusion": "success",
+    "jobs_passed": 11,
+    "created_utc": "2026-12-26T02:24:25Z",
+    "updated_utc": "2026-12-26T02:26:26Z"
+  },
+  "source_sha256": {
+    "pe.go": "8d39186145d869f4b616ecdcd1bd531900f92344ae30446100e4d780bca52e37",
+    "pe_test.go": "db75107c01fb25384724cdb68e1501bab353a6f3890288e41f2e13366b5de911",
+    "Makefile": "211e32be0343073638d8b60b3eb0f87ad73bccc3c1f7e784fa226ff93312ec8d",
+    ".github/workflows/native-lifecycle.yml": "dbdf021ba83ebde9ac5e02eabbe75a30da58353632eb954beeb0bd1be9f6188d",
+    "testdata/native-lifecycle/README.md": "1229ce34ca381ac1661f0836499073ead671a497ebfc22fd3e6fed251fba210a",
+    "testdata/native-lifecycle/build.sh": "3558d53aecf8defafe065b99b41938775efd5b6240f260a35b5700046eb5dc39",
+    "testdata/native-lifecycle/fixture.c": "78afc279986d6e0fab000463fe3bd0bf4e9761e7b93db79906d003391c0f83b9",
+    "testdata/native-lifecycle/host.c": "1affacff9f373caa224b9a48d9dfc93353feabd622e63bb7fa1dbf5d8d2a7cf1",
+    "testdata/native-lifecycle/observer.h": "5bc64d1982b884e7c80eb3542067e63add06b6c7e8126ef8a779bc8634ae411a",
+    "testdata/native-lifecycle/run.ps1": "ae42e038273f00751da284a6f64f181323fe4724f5b282a3e5f5d57e557af894"
+  },
+  "parser_ci": [
+    {
+      "artifact": "native-lifecycle-results-windows-11-arm-arm64",
+      "log": "native-lifecycle-results-windows-11-arm-arm64/parser-results/results.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2022-386",
+      "log": "native-lifecycle-results-windows-2022-386/parser-results/results.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2022-amd64",
+      "log": "native-lifecycle-results-windows-2022-amd64/parser-results/results.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2025-386",
+      "log": "native-lifecycle-results-windows-2025-386/parser-results/results.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2025-amd64",
+      "log": "native-lifecycle-results-windows-2025-amd64/parser-results/results.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "parser-results-go-1.25.6",
+      "log": "parser-results-go-1.25.6/build/parser-results/386.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "parser-results-go-1.25.6",
+      "log": "parser-results-go-1.25.6/build/parser-results/amd64.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "parser-results-go-1.27.5",
+      "log": "parser-results-go-1.27.5/build/parser-results/386.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    },
+    {
+      "artifact": "parser-results-go-1.27.5",
+      "log": "parser-results-go-1.27.5/build/parser-results/amd64.jsonl",
+      "top_level_pass_events": 16,
+      "all_test_and_subtest_pass_events": 274,
+      "failed": 0
+    }
+  ],
+  "parser_fuzz_ci": [
+    {
+      "artifact": "parser-results-go-1.25.6",
+      "log": "parser-results-go-1.25.6/build/parser-results/fuzz.log",
+      "elapsed_seconds": 31,
+      "executions": 2269805,
+      "status": "passed",
+      "maximum_input_bytes": 65536
+    },
+    {
+      "artifact": "parser-results-go-1.27.5",
+      "log": "parser-results-go-1.27.5/build/parser-results/fuzz.log",
+      "elapsed_seconds": 31,
+      "executions": 2260903,
+      "status": "passed",
+      "maximum_input_bytes": 65536
+    }
+  ],
+  "parser_local": {
+    "platform": "darwin/arm64",
+    "go_versions": [
+      "1.25.6",
+      "1.27.5"
+    ],
+    "unit_tests": "passed",
+    "vet_go_version": "1.25.6",
+    "vet": "passed",
+    "new_regression_cases": 6,
+    "regressions_rejected_before_fix": 0,
+    "regressions_rejected_after_fix": 6,
+    "fuzz_go_version": "1.27.5",
+    "fuzz_seconds": 31,
+    "fuzz_executions": 4396395,
+    "fuzz_maximum_input_bytes": 65536
+  },
+  "native_lifecycle": [
+    {
+      "artifact": "native-lifecycle-results-windows-11-arm-arm64",
+      "report": "native-lifecycle-results-windows-11-arm-arm64/native-results/coverage.json",
+      "schema_version": 1,
+      "suite": "standard-windows-dll-lifecycle",
+      "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+      "architecture": "arm64",
+      "os_version": "10.0.26200.0",
+      "powershell_version": "7.6.11",
+      "required": 6,
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0,
+      "hashes": {
+        "native-lifecycle.exe": "8dbb35797af9a9053dc614cd9648c054d5ccfa9c8b9631619d6b9295e8c11813",
+        "native-lifecycle.dll": "e8f3e39bd3591d6ba6b99d9a3cb527ef11826a5c6831fb56aaeb73ccfe866c7d",
+        "native-reject-attach.dll": "88749c6aef63f161e9d1890c032512546d28b7f177e60c7f859f397b62fd8692",
+        "toolchains.txt": "2fa848615c074f60aab8080ea20ce27f5a86ce9acbeb4335edd675898066309e"
+      },
+      "cases": [
+        {
+          "name": "attach-export-detach",
+          "started_utc": "2026-12-26T02:26:12.0346738Z",
+          "finished_utc": "2026-12-26T02:26:12.1117664Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "attach-export-detach.stdout.log",
+          "stderr": "attach-export-detach.stderr.log"
+        },
+        {
+          "name": "reference-count",
+          "started_utc": "2026-12-26T02:26:12.1148975Z",
+          "finished_utc": "2026-12-26T02:26:12.1480793Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "reference-count.stdout.log",
+          "stderr": "reference-count.stderr.log"
+        },
+        {
+          "name": "thread-notifications",
+          "started_utc": "2026-12-26T02:26:12.1484223Z",
+          "finished_utc": "2026-12-26T02:26:12.1794222Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "thread-notifications.stdout.log",
+          "stderr": "thread-notifications.stderr.log"
+        },
+        {
+          "name": "repeated-load",
+          "started_utc": "2026-12-26T02:26:12.1797428Z",
+          "finished_utc": "2026-12-26T02:26:12.2302631Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "repeated-load.stdout.log",
+          "stderr": "repeated-load.stderr.log"
+        },
+        {
+          "name": "rejected-attach",
+          "started_utc": "2026-12-26T02:26:12.2305373Z",
+          "finished_utc": "2026-12-26T02:26:12.2614610Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "rejected-attach.stdout.log",
+          "stderr": "rejected-attach.stderr.log"
+        },
+        {
+          "name": "missing-export",
+          "started_utc": "2026-12-26T02:26:12.2617399Z",
+          "finished_utc": "2026-12-26T02:26:12.2932591Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "missing-export.stdout.log",
+          "stderr": "missing-export.stderr.log"
+        }
+      ]
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2022-386",
+      "report": "native-lifecycle-results-windows-2022-386/native-results/coverage.json",
+      "schema_version": 1,
+      "suite": "standard-windows-dll-lifecycle",
+      "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+      "architecture": "386",
+      "os_version": "10.0.20348.0",
+      "powershell_version": "7.6.11",
+      "required": 6,
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0,
+      "hashes": {
+        "native-lifecycle.exe": "d6b02e46baf67a9b4f35a0c0d0f56ca9166db823c33fff1f647993669d60dd98",
+        "native-lifecycle.dll": "f4e4b2715ee1083a854b7b7403ad07b28b4d7113b39fe4f1a93079a3ed83830a",
+        "native-reject-attach.dll": "ecedc311b07eac34eb46b57ce8ded4e81a30ca880284163ab650def703d65d35",
+        "toolchains.txt": "dfb12889f5313ed2f389b478c3f9299664e779c19e33328f1893c6dbf88d6956"
+      },
+      "cases": [
+        {
+          "name": "attach-export-detach",
+          "started_utc": "2026-12-26T02:25:49.5503222Z",
+          "finished_utc": "2026-12-26T02:25:49.6187783Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "attach-export-detach.stdout.log",
+          "stderr": "attach-export-detach.stderr.log"
+        },
+        {
+          "name": "reference-count",
+          "started_utc": "2026-12-26T02:25:49.6213381Z",
+          "finished_utc": "2026-12-26T02:25:49.6404439Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "reference-count.stdout.log",
+          "stderr": "reference-count.stderr.log"
+        },
+        {
+          "name": "thread-notifications",
+          "started_utc": "2026-12-26T02:25:49.6405603Z",
+          "finished_utc": "2026-12-26T02:25:49.6570953Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "thread-notifications.stdout.log",
+          "stderr": "thread-notifications.stderr.log"
+        },
+        {
+          "name": "repeated-load",
+          "started_utc": "2026-12-26T02:25:49.6571938Z",
+          "finished_utc": "2026-12-26T02:25:49.6745410Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "repeated-load.stdout.log",
+          "stderr": "repeated-load.stderr.log"
+        },
+        {
+          "name": "rejected-attach",
+          "started_utc": "2026-12-26T02:25:49.6746431Z",
+          "finished_utc": "2026-12-26T02:25:49.6917459Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "rejected-attach.stdout.log",
+          "stderr": "rejected-attach.stderr.log"
+        },
+        {
+          "name": "missing-export",
+          "started_utc": "2026-12-26T02:25:49.6919313Z",
+          "finished_utc": "2026-12-26T02:25:49.7081018Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "missing-export.stdout.log",
+          "stderr": "missing-export.stderr.log"
+        }
+      ]
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2022-amd64",
+      "report": "native-lifecycle-results-windows-2022-amd64/native-results/coverage.json",
+      "schema_version": 1,
+      "suite": "standard-windows-dll-lifecycle",
+      "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+      "architecture": "amd64",
+      "os_version": "10.0.20348.0",
+      "powershell_version": "7.6.11",
+      "required": 6,
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0,
+      "hashes": {
+        "native-lifecycle.exe": "969bd6cc1aca6bffdce966469f73ffd15ac5813fd4bc40dfdb927552c17d9e10",
+        "native-lifecycle.dll": "934ec02e30a673ce7d2f7097f2880683897776abb6c94f795b86b3f43b4fbdfa",
+        "native-reject-attach.dll": "168769acbaa1b6cc0982543b813ca72e24bacd3305f451e3fb77900106c4f868",
+        "toolchains.txt": "d6d9dfb65ebc589a5f82ec525931cb0666cac29eacea75c71ce61fc004ef9fbe"
+      },
+      "cases": [
+        {
+          "name": "attach-export-detach",
+          "started_utc": "2026-12-26T02:25:54.7219274Z",
+          "finished_utc": "2026-12-26T02:25:54.7711879Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "attach-export-detach.stdout.log",
+          "stderr": "attach-export-detach.stderr.log"
+        },
+        {
+          "name": "reference-count",
+          "started_utc": "2026-12-26T02:25:54.7739198Z",
+          "finished_utc": "2026-12-26T02:25:54.7938737Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "reference-count.stdout.log",
+          "stderr": "reference-count.stderr.log"
+        },
+        {
+          "name": "thread-notifications",
+          "started_utc": "2026-12-26T02:25:54.7940543Z",
+          "finished_utc": "2026-12-26T02:25:54.8114964Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "thread-notifications.stdout.log",
+          "stderr": "thread-notifications.stderr.log"
+        },
+        {
+          "name": "repeated-load",
+          "started_utc": "2026-12-26T02:25:54.8116589Z",
+          "finished_utc": "2026-12-26T02:25:54.8335572Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "repeated-load.stdout.log",
+          "stderr": "repeated-load.stderr.log"
+        },
+        {
+          "name": "rejected-attach",
+          "started_utc": "2026-12-26T02:25:54.8337238Z",
+          "finished_utc": "2026-12-26T02:25:54.8518595Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "rejected-attach.stdout.log",
+          "stderr": "rejected-attach.stderr.log"
+        },
+        {
+          "name": "missing-export",
+          "started_utc": "2026-12-26T02:25:54.8520257Z",
+          "finished_utc": "2026-12-26T02:25:54.8701943Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "missing-export.stdout.log",
+          "stderr": "missing-export.stderr.log"
+        }
+      ]
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2022-amd64",
+      "report": "native-lifecycle-results-windows-2022-amd64/native-results-ps51/coverage.json",
+      "schema_version": 1,
+      "suite": "standard-windows-dll-lifecycle",
+      "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+      "architecture": "amd64",
+      "os_version": "10.0.20348.0",
+      "powershell_version": "5.1.20348.6016",
+      "required": 6,
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0,
+      "hashes": {
+        "native-lifecycle.exe": "969bd6cc1aca6bffdce966469f73ffd15ac5813fd4bc40dfdb927552c17d9e10",
+        "native-lifecycle.dll": "934ec02e30a673ce7d2f7097f2880683897776abb6c94f795b86b3f43b4fbdfa",
+        "native-reject-attach.dll": "168769acbaa1b6cc0982543b813ca72e24bacd3305f451e3fb77900106c4f868",
+        "toolchains.txt": "d6d9dfb65ebc589a5f82ec525931cb0666cac29eacea75c71ce61fc004ef9fbe"
+      },
+      "cases": [
+        {
+          "name": "attach-export-detach",
+          "started_utc": "2026-12-26T02:25:58.1660093Z",
+          "finished_utc": "2026-12-26T02:25:58.3692119Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "attach-export-detach.stdout.log",
+          "stderr": "attach-export-detach.stderr.log"
+        },
+        {
+          "name": "reference-count",
+          "started_utc": "2026-12-26T02:25:58.3692119Z",
+          "finished_utc": "2026-12-26T02:25:58.3848235Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "reference-count.stdout.log",
+          "stderr": "reference-count.stderr.log"
+        },
+        {
+          "name": "thread-notifications",
+          "started_utc": "2026-12-26T02:25:58.3848235Z",
+          "finished_utc": "2026-12-26T02:25:58.4004443Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "thread-notifications.stdout.log",
+          "stderr": "thread-notifications.stderr.log"
+        },
+        {
+          "name": "repeated-load",
+          "started_utc": "2026-12-26T02:25:58.4004443Z",
+          "finished_utc": "2026-12-26T02:25:58.4160674Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "repeated-load.stdout.log",
+          "stderr": "repeated-load.stderr.log"
+        },
+        {
+          "name": "rejected-attach",
+          "started_utc": "2026-12-26T02:25:58.4160674Z",
+          "finished_utc": "2026-12-26T02:25:58.4473194Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "rejected-attach.stdout.log",
+          "stderr": "rejected-attach.stderr.log"
+        },
+        {
+          "name": "missing-export",
+          "started_utc": "2026-12-26T02:25:58.4473194Z",
+          "finished_utc": "2026-12-26T02:25:58.4629484Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "missing-export.stdout.log",
+          "stderr": "missing-export.stderr.log"
+        }
+      ]
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2025-386",
+      "report": "native-lifecycle-results-windows-2025-386/native-results/coverage.json",
+      "schema_version": 1,
+      "suite": "standard-windows-dll-lifecycle",
+      "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+      "architecture": "386",
+      "os_version": "10.0.26100.0",
+      "powershell_version": "7.6.11",
+      "required": 6,
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0,
+      "hashes": {
+        "native-lifecycle.exe": "d6b02e46baf67a9b4f35a0c0d0f56ca9166db823c33fff1f647993669d60dd98",
+        "native-lifecycle.dll": "f4e4b2715ee1083a854b7b7403ad07b28b4d7113b39fe4f1a93079a3ed83830a",
+        "native-reject-attach.dll": "ecedc311b07eac34eb46b57ce8ded4e81a30ca880284163ab650def703d65d35",
+        "toolchains.txt": "dfb12889f5313ed2f389b478c3f9299664e779c19e33328f1893c6dbf88d6956"
+      },
+      "cases": [
+        {
+          "name": "attach-export-detach",
+          "started_utc": "2026-12-26T02:25:57.4771586Z",
+          "finished_utc": "2026-12-26T02:25:57.5319276Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "attach-export-detach.stdout.log",
+          "stderr": "attach-export-detach.stderr.log"
+        },
+        {
+          "name": "reference-count",
+          "started_utc": "2026-12-26T02:25:57.5348053Z",
+          "finished_utc": "2026-12-26T02:25:57.5535135Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "reference-count.stdout.log",
+          "stderr": "reference-count.stderr.log"
+        },
+        {
+          "name": "thread-notifications",
+          "started_utc": "2026-12-26T02:25:57.5536946Z",
+          "finished_utc": "2026-12-26T02:25:57.5703970Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "thread-notifications.stdout.log",
+          "stderr": "thread-notifications.stderr.log"
+        },
+        {
+          "name": "repeated-load",
+          "started_utc": "2026-12-26T02:25:57.5705596Z",
+          "finished_utc": "2026-12-26T02:25:57.5912575Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "repeated-load.stdout.log",
+          "stderr": "repeated-load.stderr.log"
+        },
+        {
+          "name": "rejected-attach",
+          "started_utc": "2026-12-26T02:25:57.5914231Z",
+          "finished_utc": "2026-12-26T02:25:57.6086525Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "rejected-attach.stdout.log",
+          "stderr": "rejected-attach.stderr.log"
+        },
+        {
+          "name": "missing-export",
+          "started_utc": "2026-12-26T02:25:57.6088126Z",
+          "finished_utc": "2026-12-26T02:25:57.6249307Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "missing-export.stdout.log",
+          "stderr": "missing-export.stderr.log"
+        }
+      ]
+    },
+    {
+      "artifact": "native-lifecycle-results-windows-2025-amd64",
+      "report": "native-lifecycle-results-windows-2025-amd64/native-results/coverage.json",
+      "schema_version": 1,
+      "suite": "standard-windows-dll-lifecycle",
+      "source_commit": "cbceef19545a29a999db3818e4cd3bca8a4bb9ca",
+      "architecture": "amd64",
+      "os_version": "10.0.26100.0",
+      "powershell_version": "7.6.11",
+      "required": 6,
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0,
+      "hashes": {
+        "native-lifecycle.exe": "969bd6cc1aca6bffdce966469f73ffd15ac5813fd4bc40dfdb927552c17d9e10",
+        "native-lifecycle.dll": "934ec02e30a673ce7d2f7097f2880683897776abb6c94f795b86b3f43b4fbdfa",
+        "native-reject-attach.dll": "168769acbaa1b6cc0982543b813ca72e24bacd3305f451e3fb77900106c4f868",
+        "toolchains.txt": "d6d9dfb65ebc589a5f82ec525931cb0666cac29eacea75c71ce61fc004ef9fbe"
+      },
+      "cases": [
+        {
+          "name": "attach-export-detach",
+          "started_utc": "2026-12-26T02:25:58.4553647Z",
+          "finished_utc": "2026-12-26T02:25:58.4944347Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "attach-export-detach.stdout.log",
+          "stderr": "attach-export-detach.stderr.log"
+        },
+        {
+          "name": "reference-count",
+          "started_utc": "2026-12-26T02:25:58.4968271Z",
+          "finished_utc": "2026-12-26T02:25:58.5094020Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "reference-count.stdout.log",
+          "stderr": "reference-count.stderr.log"
+        },
+        {
+          "name": "thread-notifications",
+          "started_utc": "2026-12-26T02:25:58.5095033Z",
+          "finished_utc": "2026-12-26T02:25:58.5206919Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "thread-notifications.stdout.log",
+          "stderr": "thread-notifications.stderr.log"
+        },
+        {
+          "name": "repeated-load",
+          "started_utc": "2026-12-26T02:25:58.5207747Z",
+          "finished_utc": "2026-12-26T02:25:58.5330858Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "repeated-load.stdout.log",
+          "stderr": "repeated-load.stderr.log"
+        },
+        {
+          "name": "rejected-attach",
+          "started_utc": "2026-12-26T02:25:58.5332049Z",
+          "finished_utc": "2026-12-26T02:25:58.5443237Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "rejected-attach.stdout.log",
+          "stderr": "rejected-attach.stderr.log"
+        },
+        {
+          "name": "missing-export",
+          "started_utc": "2026-12-26T02:25:58.5444246Z",
+          "finished_utc": "2026-12-26T02:25:58.5558704Z",
+          "status": "passed",
+          "exit_code": 0,
+          "timed_out": false,
+          "error": null,
+          "stdout": "missing-export.stdout.log",
+          "stderr": "missing-export.stderr.log"
+        }
+      ]
+    }
+  ]
+}

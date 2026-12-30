@@ -55,12 +55,13 @@ Randomized buffers decode in place and require RWX (`runner --rwx`). A nonzero
 shellcode encoders can replace the static encryption layer when they encode the
 complete output.
 
-Successful DLL mappings, import references, and unwind tables remain resident
-until process exit. This is necessary for runtimes and callbacks that outlive
-the export. There is no unload API. The original buffer can be released after
-the entry returns, as demonstrated by the runner. Successful initialization
-wipes and releases the module-tracking array and AP32 staging copy before calling
-the export, so long-running exports do not retain those scratch allocations.
+By default, successful DLL mappings, import references, and unwind tables remain
+resident until process exit. This is necessary for runtimes and callbacks that
+outlive the export. Without unload support, the original buffer can be released
+after the entry returns. With unload support, retain it until `churro_unload`
+returns. Successful initialization wipes and releases the AP32 staging copy
+before calling the export; the module-tracking array is also released unless
+explicit unload needs it.
 
 By default the final image uses a page-file-backed section (`MEM_MAPPED`).
 `--decoy-path` instead uses a native PE file for a `SEC_IMAGE` mapping
@@ -72,8 +73,23 @@ runtime path. The two path options are mutually exclusive.
 
 `--header-overwrite` zeroes mapped headers or replaces them with saved decoy
 headers. Payloads that inspect their own headers may require preserve mode.
-Plain executions use loader RX plus payload R pages; randomized executions begin
-with RWX for in-place decoding and transition to the same RX/R layout.
+Plain executions finish with loader RX plus payload R pages; randomized
+executions begin with RWX for in-place decoding and transition to the same RX/R
+layout. Section-encrypted loaders also begin with RWX because bootstrap must
+decrypt its hash code before resolving the protection APIs.
+
+`--section-encrypt` encrypts four loader code groups between bootstrap, payload
+decode, AP32 decompression, and mapping phases. `--scrub-metadata` erases the
+processed relocation directory and obsolete import lookup arrays while retaining
+the live IAT. `--unload-support` retains an explicit unload context at the RVA in
+descriptor offset 28, adding the 4096-byte decoder prefix for randomized
+buffers. Call that `uint32_t(void)` entry only after payload threads and callbacks
+have stopped; it runs detach notifications, removes unwind registrations,
+unloads imports, and unmaps manual images or unloads the native module. Unload is
+one-shot; a second call returns `BAD_CONFIG` (1). It is not an automatic
+guarantee for Go/Rust background threads. `--keep-image` requires unload support
+and retains the manual image or native module for runtime threads while releasing
+dependencies, loader unwind registrations, and scratch allocations.
 
 ## Compatibility and limitations
 
@@ -109,9 +125,9 @@ This is not a claim that every version has been executed. See
   Self-discovery through module lists, resources located by module name,
   loader notifications, and unloading through `FreeLibrary` are unsupported
   unless `--native-path` is used.
-- 64-bit payload unwind tables are registered. Exceptions must not unwind
-  through the freestanding loader into the calling host. On 386, no custom
-  exception/SafeSEH registration is provided.
+- 64-bit payload and loader unwind tables are registered, so exceptions can
+  unwind through the freestanding loader into the calling host. On 386, no
+  custom exception/SafeSEH registration is provided.
 - Section protections follow the DLL's flags. An input section marked writable
   and executable remains RWX; Churro does not rewrite code/data sections.
 
@@ -204,9 +220,9 @@ GitHub Actions run.
 ### Sliver loopback tests
 
 The [Sliver workflow](.github/workflows/sliver-e2e.yml) runs the same five
-Windows/architecture combinations. Each job executes **28 cases**: mTLS and
+Windows/architecture combinations. Each job executes **68 cases**: mTLS and
 HTTP, each in session and beacon mode, with raw/AP32, randomized, header-overwrite,
-decoy, and native-loader profiles.
+decoy, native-loader, section-encryption, metadata-scrubbing, and unload profiles.
 Four additional ordinary `LoadLibrary` controls run each generated DLL before
 conversion, using the same registration and Ping requirements. Controls and
 converted cases are reported separately, and both must pass.

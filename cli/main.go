@@ -96,6 +96,10 @@ func command() *cobra.Command {
 	c.Flags().BoolVar(&options.HeaderOverwrite, "header-overwrite", false, "Erase PE headers, or substitute decoy headers")
 	c.Flags().StringVar(&options.DecoyPath, "decoy-path", "", "Back the mapped image with this native PE file")
 	c.Flags().StringVar(&options.NativePath, "native-path", "", "Load the actual DLL through Windows' native loader")
+	c.Flags().BoolVar(&options.SectionEncrypt, "section-encrypt", false, "Encrypt code sections between loader phases")
+	c.Flags().BoolVar(&options.ScrubMetadata, "scrub-metadata", false, "Erase processed relocation and import lookup data")
+	c.Flags().BoolVar(&options.UnloadSupport, "unload-support", false, "Retain context for an explicit unload call")
+	c.Flags().BoolVar(&options.KeepImage, "keep-image", false, "Leave the mapped image resident after unload")
 	return c
 }
 

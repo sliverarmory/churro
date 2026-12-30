@@ -119,6 +119,10 @@ func TestCommandWritesRequestedConversion(t *testing.T) {
 		{name: "header overwrite", flags: []string{"--header-overwrite"}, options: churro.Options{HeaderOverwrite: true}},
 		{name: "decoy", flags: []string{"--decoy-path", `C:\Windows\System32\mshtml.dll`, "--header-overwrite"}, options: churro.Options{DecoyPath: `C:\Windows\System32\mshtml.dll`, HeaderOverwrite: true}},
 		{name: "native", flags: []string{"--native-path", `C:\fixtures\library.dll`, "--header-overwrite"}, options: churro.Options{NativePath: `C:\fixtures\library.dll`, HeaderOverwrite: true}},
+		{name: "sections", flags: []string{"--section-encrypt"}, options: churro.Options{SectionEncrypt: true}},
+		{name: "scrub", flags: []string{"--scrub-metadata"}, options: churro.Options{ScrubMetadata: true}},
+		{name: "unload", flags: []string{"--unload-support"}, options: churro.Options{UnloadSupport: true}},
+		{name: "keep image", flags: []string{"--unload-support", "--keep-image"}, options: churro.Options{UnloadSupport: true, KeepImage: true}},
 		{name: "aliases", flags: []string{"--compression", "--call-export", "Other"}, options: churro.Options{Entry: "Other", Compress: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -4,30 +4,33 @@ This standalone driver is adapted from Malasada's Sliver tests. Build it inside
 a disposable snapshot of the commit in `revision`, keeping Sliver's vendored
 dependencies outside Churro's module. The source Sliver checkout is read-only.
 
-The default matrix is mTLS and HTTP × session/beacon × seven profiles:
-28 cases per architecture. Each transport/mode builds one native Windows DLL,
+The default matrix is mTLS and HTTP × session/beacon × seventeen profiles:
+68 cases per architecture. Each transport/mode builds one native Windows DLL,
 first checks it with ordinary Windows `LoadLibrary`, then raw, AP32, randomized,
-header-overwrite, decoy, and native-loader cases use the current Churro CLI and
-C runner. Sliver's
+header-overwrite, decoy, native-loader, section-encryption, metadata-scrubbing,
+section-plus-compression/randomization, native-scrub, and explicit-unload cases
+use the current Churro CLI and C runner. Sliver's
 shellcode conversion and encoders are not used. `RunAtLoad` is false and the
 selected export is `StartW`.
 
 The default `-library-baseline=true` adds four ordinary DLL controls per full
-matrix, separate from the 28 converted cases. Each control requires the same
+matrix, separate from the 68 converted cases. Each control requires the same
 strict registration and completed Ping checks, then its process is stopped
-before the converted executions start. All seven profiles use the same DLL bytes
-and cached control result. A failed control fails all seven converted cases
+before the converted executions start. All seventeen profiles use the same DLL bytes
+and cached control result. A failed control fails all seventeen converted cases
 without executing them, distinguishing native DLL or upstream transport failure
 from Churro conversion failure. Reports include separate control totals, hashes,
 PIDs, Ping evidence, and logs. `-library-baseline=false` is an explicit diagnostic
-opt-out; CI requires all four controls and all 28 converted cases.
+opt-out; CI requires all four controls and all 68 converted cases.
 
 Every case requires registration with the generated name, actual runner PID,
 Windows OS, requested architecture, transport, and exact configured endpoint,
 then an exact Ping nonce reply. Beacon cases must retrieve the completed task,
 verify its identity and completion timestamp, and decode its response. Queued
-or sent tasks do not pass. Runner/server exits, timeouts, failed cleanup, and
-missing cases fail the run. Later cases still run after a case failure.
+or sent tasks do not pass. Unload profiles additionally require the runner's
+entry return or active-export marker, one explicit unload, a second `BAD_CONFIG`
+result, and final cleanup markers. Runner/server exits, timeouts, failed cleanup, and missing cases fail
+the run. Later cases still run after a case failure.
 
 All callback URLs use `127.0.0.1`; mTLS/HTTP and the operator listener bind to
 loopback. WireGuard is outside this repository's E2E scope and the daemon starts
@@ -60,5 +63,5 @@ Example driver invocation on Windows, using absolute paths:
   -log-dir C:\tests\results -transports mtls,http -implant-modes session,beacon
 ```
 
-`-transports` and `-implant-modes` support focused local diagnosis; both
-compression modes always run. The complete matrix is required in CI.
+`-transports` and `-implant-modes` support focused local diagnosis; all
+seventeen runtime profiles always run. The complete matrix is required in CI.

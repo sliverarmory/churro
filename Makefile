@@ -3,7 +3,7 @@ ZIG_GLOBAL_CACHE_DIR ?= $(CURDIR)/.zig-cache
 export GOCACHE ZIG_GLOBAL_CACHE_DIR
 EXE := $(shell go env GOEXE)
 
-.PHONY: all build test generate stage0 check-blobs e2e-build clean
+.PHONY: all build test parser-test parser-fuzz native-lifecycle-build generate stage0 check-blobs e2e-build clean
 all: build
 
 check-blobs:
@@ -17,6 +17,18 @@ build: check-blobs
 
 test: check-blobs
 	CGO_ENABLED=0 go test ./...
+
+# These targets compile only the parser and its synthetic-input tests.
+parser-test:
+	CGO_ENABLED=0 go test pe.go pe_test.go
+
+PARSER_FUZZTIME ?= 30s
+parser-fuzz:
+	CGO_ENABLED=0 go test -run '^$$' -fuzz '^FuzzParseDLL$$' -fuzztime=$(PARSER_FUZZTIME) pe.go pe_test.go
+
+NATIVE_ARCH ?= amd64
+native-lifecycle-build:
+	bash testdata/native-lifecycle/build.sh $(NATIVE_ARCH) build/native-lifecycle/$(NATIVE_ARCH)
 
 generate stage0:
 	go generate ./...

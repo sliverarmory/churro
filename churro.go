@@ -32,13 +32,22 @@ type Options struct {
 	DecoyPath string
 	// NativePath loads the actual DLL through Windows' native loader at runtime.
 	NativePath string
+	// SectionEncrypt encrypts code sections between loader phases and requires initial RWX.
+	SectionEncrypt bool
+	// ScrubMetadata erases processed relocation and import lookup data.
+	ScrubMetadata bool
+	// UnloadSupport retains context for a later explicit unload call.
+	UnloadSupport bool
+	// KeepImage leaves the manually mapped image or native module resident after unload.
+	KeepImage bool
 }
 
 // DLLToShellcode validates a native DLL, selects its embedded loader, and returns
 // a new buffer. Neither the input nor the shared embedded loader is modified.
 // The buffer's entry is uint32_t(void), using the Windows C ABI. Zero means the
-// DLL initialized and the export returned. The mapped DLL remains resident for
-// the life of the process, including any runtime threads it started.
+// DLL initialized and the export returned. Unless explicitly unloaded, the
+// mapped DLL remains resident for the life of the process, including runtime
+// threads it started.
 func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	entry := options.Entry
 	if entry == "" {
@@ -53,6 +62,9 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	}
 	if options.DecoyPath != "" && options.NativePath != "" {
 		return nil, fmt.Errorf("decoy and native loader paths are mutually exclusive")
+	}
+	if options.KeepImage && !options.UnloadSupport {
+		return nil, fmt.Errorf("keep image requires unload support")
 	}
 	p, err := parseDLL(dll)
 	if err != nil {
@@ -94,6 +106,18 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	if options.NativePath != "" {
 		flags |= 16
 	}
+	if options.SectionEncrypt {
+		flags |= 32
+	}
+	if options.UnloadSupport {
+		flags |= 64
+	}
+	if options.ScrubMetadata {
+		flags |= 128
+	}
+	if options.KeepImage {
+		flags |= 256
+	}
 	if options.Randomize {
 		flags |= 2
 	} else if options.Seed != 0 {
@@ -103,7 +127,15 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	binary.LittleEndian.PutUint32(header[16:], uint32(len(payload)))
 	binary.LittleEndian.PutUint32(header[20:], uint32(len(dll)))
 	binary.LittleEndian.PutUint32(header[24:], rva)
-	binary.LittleEndian.PutUint32(header[28:], 0)
+	binary.LittleEndian.PutUint64(header[72:], uint64(len(loader)))
+	var unloadRVA uint32
+	if options.UnloadSupport {
+		unloadRVA, err = stage0.UnloadRVA(p.arch)
+		if err != nil {
+			return nil, err
+		}
+	}
+	binary.LittleEndian.PutUint32(header[28:], unloadRVA)
 	path := options.DecoyPath
 	if path == "" {
 		path = options.NativePath
@@ -113,11 +145,22 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 		return nil, err
 	}
 	copy(out[len(loader):], payload)
-	if options.Randomize {
-		var entropy io.Reader = cryptorand.Reader
-		if options.Seed != 0 {
-			entropy = mathrand.New(mathrand.NewSource(int64(options.Seed)))
+	var entropy io.Reader = cryptorand.Reader
+	if options.Randomize && options.Seed != 0 {
+		entropy = mathrand.New(mathrand.NewSource(int64(options.Seed)))
+	}
+	if options.SectionEncrypt {
+		keys := [4]byte{0x11, 0x23, 0x45, 0x67}
+		if options.Randomize {
+			if _, err := io.ReadFull(entropy, keys[:]); err != nil {
+				return nil, err
+			}
 		}
+		if err := stage0.EncryptSections(p.arch, out[:len(loader)], keys); err != nil {
+			return nil, err
+		}
+	}
+	if options.Randomize {
 		return stage0.Randomize(p.arch, out[:len(loader)], out[len(loader):], entropy)
 	}
 	return out, nil
