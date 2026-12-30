@@ -189,8 +189,6 @@ static AsyncUnload async_state;
 static DWORD WINAPI async_unload_worker(LPVOID parameter) {
     AsyncUnload *state = parameter;
     int failed = 0;
-    uint32_t flags = read_le32(state->blob + state->config_offset + 12);
-    uint32_t unload_rva = read_le32(state->blob + state->config_offset + 28);
     HANDLE mapping = NULL;
     ChurroShared *shared = NULL;
     wchar_t name[64];
@@ -204,13 +202,23 @@ static DWORD WINAPI async_unload_worker(LPVOID parameter) {
     }
     if (swprintf(name, 64, L"Local\\ChurroUnload-%lu", GetCurrentProcessId()) < 0) ExitProcess(1);
     HANDLE release = CreateEventW(NULL, TRUE, FALSE, name);
-    if (!release) failed = failure("CreateEvent") || failed;
+    if (!release) ExitProcess(failure("CreateEvent"));
     fputs("CHURRO_UNLOAD_ASYNC=1\n", stderr);
-    if (release && WaitForSingleObject(release, INFINITE) != WAIT_OBJECT_0) failed = failure("WaitForSingleObject") || failed;
-    if (release && !CloseHandle(release)) failed = failure("CloseHandle") || failed;
+    if (WaitForSingleObject(release, INFINITE) != WAIT_OBJECT_0) ExitProcess(failure("WaitForSingleObject"));
+    if (!CloseHandle(release)) failed = failure("CloseHandle") || failed;
+    /* Randomized entry decrypts the descriptor in place. The unload signal
+     * follows initialization, so only read descriptor fields after waiting. */
+    uint32_t flags = read_le32(state->blob + state->config_offset + 12);
+    uint32_t unload_rva = read_le32(state->blob + state->config_offset + 28);
+    size_t prefix = state->randomized ? RANDOMIZED_DECODER_SIZE : 0;
+    if (memcmp(state->blob + state->config_offset, "CHURRO01", 8) || !(flags & 64) ||
+        !unload_rva || prefix > state->config_offset || unload_rva >= state->config_offset - prefix) {
+        fputs("Invalid initialized unload descriptor\n", stderr);
+        ExitProcess(1);
+    }
     failed = check_outer_memory(state->blob, state->length) || failed;
     fputs("CHURRO_UNLOAD_BEGIN\n", stderr);
-    unsigned char *unload = state->blob + (state->randomized ? RANDOMIZED_DECODER_SIZE : 0) + unload_rva;
+    unsigned char *unload = state->blob + prefix + unload_rva;
     uint32_t result = ((blob_entry)unload)();
     fprintf(stderr, "CHURRO_UNLOAD_END=%lu\n", (unsigned long)result);
     if (result) {
