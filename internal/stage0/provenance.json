@@ -4,7 +4,7 @@
   "sources": {
     "genstage0/main.go": "85967eaf74fa183d46c08f76304dd5b7deaeb0ab248f753bbbb24df0fd949a08",
     "linker.ld": "ac8b942ab039b9cadd8c60643674f700e06952522df8eb1f3231ec09b05d3d89",
-    "stage0.c": "cffbe139d71d87f817ba52aebcd79ebe7bd23da9045c5316c6653503c4f02ee5",
+    "stage0.c": "bf76a65305b8f8bbc32bb2920b840ea8a22cd749440557bfbc12117a9ce466b7",
     "syscalls.S": "fb3b7f603f8633ab3f3c08f4e9bce07ac7fb9c3c4254327f28e2ea09f36806dd",
     "unwind_begin.S": "ae67e83f35546abb7a53b548d1f0a3d6ecd65761ff48114c08bc93d7e552a1fe",
     "unwind_end.S": "e7d9678388e8a2296d5e4df43eb01782ce0e7e42a85c9d87eb4f928f6bae1cd2"
@@ -23,7 +23,7 @@
     "stage0_windows_arm64.bin": {
       "architecture": "arm64",
       "size": 98304,
-      "sha256": "51cd3e96c741d253418df343287fa3517c9419a46db6b7b807c7ce5d4acb7458"
+      "sha256": "50a8f0b63c60a46e25926c1ba5b3fca10beb085188a6f6c0ca8039c2f2f97b31"
     }
   }
 }

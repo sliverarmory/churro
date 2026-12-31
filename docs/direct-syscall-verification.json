@@ -12,7 +12,7 @@
     },
     "arm64": {
       "size": 98304,
-      "sha256": "51cd3e96c741d253418df343287fa3517c9419a46db6b7b807c7ce5d4acb7458",
+      "sha256": "50a8f0b63c60a46e25926c1ba5b3fca10beb085188a6f6c0ca8039c2f2f97b31",
       "runtime_executed": false
     }
   },

@@ -26,7 +26,7 @@ ordinary ntdll control made one.
 |---|---:|---|
 | 386 | 77,824 | `06fa0949cbaca99283e7134dd9828b35405f651096244270b73bc8b49d192869` |
 | amd64 | 98,304 | `d49e4b0493222e0876ba69a88a39fffc86d58dde39649e35d338af6aa18de378` |
-| arm64 | 98,304 | `51cd3e96c741d253418df343287fa3517c9419a46db6b7b807c7ce5d4acb7458` |
+| arm64 | 98,304 | `50a8f0b63c60a46e25926c1ba5b3fca10beb085188a6f6c0ca8039c2f2f97b31` |
 
 Reports and exact case logs remain under `build/goad-amd64-reviewed/` and
 `build/goad-386-turbo/`; [the sanitized machine-readable record](direct-syscall-verification.json)

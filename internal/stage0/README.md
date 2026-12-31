@@ -68,8 +68,10 @@ APIs. Direct profiles use nine resident stubs and immutable per-service
 descriptors outside all encrypted groups. Runtime export decoding, sorted `Zw*`
 recovery, and a clean-image fallback discover service words without per-build
 tables. AMD64 uses `syscall`, 386 selects `int 0x2e` or the WOW64 gate, and ARM64
-patches individual `svc` instructions before the full local and direct cache
-publication sequence. Descriptor bit 9 requires initial RWX and selects direct
+patches individual `svc` instructions before local data-cache/barrier operations
+and a mandatory direct NT instruction-cache flush. Windows ARM64 can trap EL0
+`IC IVAU`, so correctness does not depend on that optional user instruction.
+Descriptor bit 9 requires initial RWX and selects direct
 hash names; the descriptor layout and version remain unchanged.
 
 Direct adapters replace allocation/free, protection, instruction-cache flush,
