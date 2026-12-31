@@ -31,11 +31,13 @@ ordinary ntdll control made one.
 Reports and exact case logs remain under `build/goad-amd64-reviewed/` and
 `build/goad-386-turbo/`; [the sanitized machine-readable record](direct-syscall-verification.json)
 omits lab credentials and connection details. ARM64 was cross-built but not
-executed in this GOAD run. Windows 10/11, Server 2016/2022/2025, native 386,
-emulated AMD64 on ARM64, and native ARM64 remain separate runtime coverage
-items, not implied passes. Host-side validation also passed all Go tests, the
-race detector, vet, conversion fuzzing, all three cross-builds, and reproducible
-loader regeneration.
+executed in this GOAD run. The follow-up GitHub Actions run `52893798339` then
+passed 137/137 language cases on Server 2022/2025 AMD64 and WoW64 and Windows
+11 native ARM64, plus all five 68/68 Sliver matrices (52 direct and 16 legacy
+cases per matrix). Server 2016, Windows 10, native 386, and emulated AMD64 on
+ARM64 remain separate runtime coverage items, not implied passes. Host-side
+validation also passed all Go tests, the race detector, vet, conversion fuzzing,
+all three cross-builds, and reproducible loader regeneration.
 
 ## Historical verification — 2026-12-24 UTC
 

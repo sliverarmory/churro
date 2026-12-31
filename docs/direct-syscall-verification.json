@@ -13,8 +13,19 @@
     "arm64": {
       "size": 98304,
       "sha256": "50a8f0b63c60a46e25926c1ba5b3fca10beb085188a6f6c0ca8039c2f2f97b31",
-      "runtime_executed": false
+      "runtime_executed": true
     }
+  },
+  "actions": {
+    "run_id": 52893798339,
+    "head_sha": "05c9d983d3f6523c3672a7d7d627ecb587bf12e1",
+    "status": "success",
+    "language_matrices": 5,
+    "language_cases_per_matrix": 137,
+    "sliver_matrices": 5,
+    "sliver_cases_per_matrix": 68,
+    "sliver_direct_cases_per_matrix": 52,
+    "sliver_legacy_cases_per_matrix": 16
   },
   "windows_runs": [
     {
