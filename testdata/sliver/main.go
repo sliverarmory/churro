@@ -269,30 +269,31 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		args = append(args, "--compress")
 	}
 	if strings.HasSuffix(c.Compression, "-random") || c.Compression == "unload-secured" {
-		args = append(args, "--randomize", "--seed", "12297829382473034410")
+		args = append(args, "--seed", "12297829382473034410")
+	} else {
+		args = append(args, "--disable-randomize")
+	}
+	if c.Compression != "header" && c.Compression != "decoy" && c.Compression != "native" {
+		args = append(args, "--disable-header-overwrite")
 	}
 	switch c.Compression {
-	case "header":
-		args = append(args, "--header-overwrite")
-	case "decoy":
-		args = append(args, "--header-overwrite", "--decoy-path", library)
-	case "native":
-		args = append(args, "--native-path", library, "--header-overwrite")
 	case "sections", "sections-aplib", "sections-random", "sections-aplib-random", "unload-secured":
-		args = append(args, "--section-encrypt")
-		if c.Compression == "unload-secured" {
-			args = append(args, "--unload-support", "--keep-image")
-		}
-	case "scrub":
-		args = append(args, "--scrub-metadata")
-	case "native-scrub":
-		args = append(args, "--native-path", library, "--scrub-metadata")
-	case "unload":
-		args = append(args, "--unload-support", "--keep-image")
-	case "unload-release":
-		args = append(args, "--unload-support", "--keep-image")
-	case "native-unload":
-		args = append(args, "--native-path", library, "--unload-support", "--keep-image")
+	default:
+		args = append(args, "--disable-section-encrypt")
+	}
+	if c.Compression != "scrub" && c.Compression != "native-scrub" {
+		args = append(args, "--disable-scrub-metadata")
+	}
+	switch c.Compression {
+	case "decoy":
+		args = append(args, "--decoy-path", library)
+	case "native", "native-scrub", "native-unload":
+		args = append(args, "--native-path", library)
+	}
+	switch c.Compression {
+	case "unload", "unload-release", "native-unload", "unload-secured":
+	default:
+		args = append(args, "--disable-unload-support", "--disable-keep-image")
 	}
 	args = append(args, library)
 	if err := runCommand(ctx, 3*time.Minute, env, filepath.Join(logDir, "conversion.log"), opts.churro, args...); err != nil {

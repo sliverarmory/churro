@@ -22,10 +22,15 @@ make build
 make test
 ./churro --out example.bin example.dll
 ./churro --compress --entry Hello --out example.aplib.bin example.dll
-./churro --randomize --seed 42 --compress --out example.random.bin example.dll
+./churro --seed 42 --compress --out example.random.bin example.dll
 ```
 
 `--call-export` aliases `--entry`; `--compression` aliases `--compress`.
+Randomization, header overwriting, section encryption, metadata scrubbing,
+unload support, and image retention are enabled by default. Disable them with
+`--disable-randomize`, `--disable-header-overwrite`, `--disable-section-encrypt`,
+`--disable-scrub-metadata`, `--disable-unload-support`, and
+`--disable-keep-image`, respectively. Compression remains opt-in.
 On Windows the CLI is `churro.exe`.
 Without `--out`, the output is `<input>.bin`. Conversion errors leave an existing
 output untouched, and the CLI refuses to overwrite the source DLL.
@@ -48,8 +53,9 @@ returned. Other values are listed below. Copy the complete buffer into a
 readable executable allocation, flush the instruction cache, and call its
 beginning. ARM64 requires instruction alignment (4 bytes); the buffer need not
 be page-aligned. The included runner allocates RW memory and changes it to RX
-before calling it. `--randomize` encrypts the payload and original loader,
-patches keyed bootstrap hashes, and prepends a polymorphic 4096-byte decoder.
+before calling it. By default, randomization encrypts the payload and original
+loader, patches keyed bootstrap hashes, and prepends a polymorphic 4096-byte
+decoder.
 Randomized buffers decode in place and require RWX (`runner --rwx`). A nonzero
 `--seed` is reproducible; without it, randomization uses `crypto/rand`. External
 shellcode encoders can replace the static encryption layer when they encode the
@@ -71,25 +77,27 @@ through Windows' native loader, providing normal PEB registration, TLS,
 `DllMain`, and loader-managed unwind behavior; it requires the DLL file at that
 runtime path. The two path options are mutually exclusive.
 
-`--header-overwrite` zeroes mapped headers or replaces them with saved decoy
-headers. Payloads that inspect their own headers may require preserve mode.
+Header overwriting zeroes mapped headers or replaces them with saved decoy
+headers. Use `--disable-header-overwrite` for payloads that inspect their own
+headers.
 Plain executions finish with loader RX plus payload R pages; randomized
 executions begin with RWX for in-place decoding and transition to the same RX/R
 layout. Section-encrypted loaders also begin with RWX because bootstrap must
 decrypt its hash code before resolving the protection APIs.
 
-`--section-encrypt` encrypts four loader code groups between bootstrap, payload
-decode, AP32 decompression, and mapping phases. `--scrub-metadata` erases the
+Section encryption encrypts four loader code groups between bootstrap, payload
+decode, AP32 decompression, and mapping phases. Metadata scrubbing erases the
 processed relocation directory and obsolete import lookup arrays while retaining
-the live IAT. `--unload-support` retains an explicit unload context at the RVA in
+the live IAT. Unload support retains an explicit unload context at the RVA in
 descriptor offset 28, adding the 4096-byte decoder prefix for randomized
 buffers. Call that `uint32_t(void)` entry only after payload threads and callbacks
 have stopped; it runs detach notifications, removes unwind registrations,
 unloads imports, and unmaps manual images or unloads the native module. Unload is
 one-shot; a second call returns `BAD_CONFIG` (1). It is not an automatic
-guarantee for Go/Rust background threads. `--keep-image` requires unload support
+guarantee for Go/Rust background threads. Image retention requires unload support
 and retains the manual image or native module for runtime threads while releasing
-dependencies, loader unwind registrations, and scratch allocations.
+dependencies, loader unwind registrations, and scratch allocations. Use the
+corresponding `--disable-*` flags to opt out of these defaults.
 
 ## Compatibility and limitations
 

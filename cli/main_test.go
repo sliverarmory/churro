@@ -112,18 +112,19 @@ func TestCommandWritesRequestedConversion(t *testing.T) {
 		options       churro.Options
 		defaultOutput bool
 	}{
-		{name: "defaults", defaultOutput: true},
-		{name: "custom entry", flags: []string{"--entry", "Other"}, options: churro.Options{Entry: "Other"}},
-		{name: "compressed", flags: []string{"--compress"}, options: churro.Options{Compress: true}},
-		{name: "randomized", flags: []string{"--randomize", "--seed", "42", "--compress"}, options: churro.Options{Randomize: true, Seed: 42, Compress: true}},
-		{name: "header overwrite", flags: []string{"--header-overwrite"}, options: churro.Options{HeaderOverwrite: true}},
-		{name: "decoy", flags: []string{"--decoy-path", `C:\Windows\System32\mshtml.dll`, "--header-overwrite"}, options: churro.Options{DecoyPath: `C:\Windows\System32\mshtml.dll`, HeaderOverwrite: true}},
-		{name: "native", flags: []string{"--native-path", `C:\fixtures\library.dll`, "--header-overwrite"}, options: churro.Options{NativePath: `C:\fixtures\library.dll`, HeaderOverwrite: true}},
-		{name: "sections", flags: []string{"--section-encrypt"}, options: churro.Options{SectionEncrypt: true}},
-		{name: "scrub", flags: []string{"--scrub-metadata"}, options: churro.Options{ScrubMetadata: true}},
-		{name: "unload", flags: []string{"--unload-support"}, options: churro.Options{UnloadSupport: true}},
-		{name: "keep image", flags: []string{"--unload-support", "--keep-image"}, options: churro.Options{UnloadSupport: true, KeepImage: true}},
-		{name: "aliases", flags: []string{"--compression", "--call-export", "Other"}, options: churro.Options{Entry: "Other", Compress: true}},
+		{name: "defaults", defaultOutput: true, options: churro.Options{Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "custom entry", flags: []string{"--entry", "Other"}, options: churro.Options{Entry: "Other", Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "compressed", flags: []string{"--compress"}, options: churro.Options{Compress: true, Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "randomization disabled", flags: []string{"--disable-randomize", "--seed", "0"}, options: churro.Options{HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "header overwrite disabled", flags: []string{"--disable-header-overwrite"}, options: churro.Options{Randomize: true, Seed: 42, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "decoy", flags: []string{"--decoy-path", `C:\Windows\System32\mshtml.dll`}, options: churro.Options{DecoyPath: `C:\Windows\System32\mshtml.dll`, Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "native", flags: []string{"--native-path", `C:\fixtures\library.dll`}, options: churro.Options{NativePath: `C:\fixtures\library.dll`, Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "sections disabled", flags: []string{"--disable-section-encrypt"}, options: churro.Options{Randomize: true, Seed: 42, HeaderOverwrite: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
+		{name: "scrub disabled", flags: []string{"--disable-scrub-metadata"}, options: churro.Options{Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, UnloadSupport: true, KeepImage: true}},
+		{name: "unload disabled", flags: []string{"--disable-unload-support", "--disable-keep-image"}, options: churro.Options{Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true}},
+		{name: "keep image disabled", flags: []string{"--disable-keep-image"}, options: churro.Options{Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true}},
+		{name: "all stealth disabled", flags: []string{"--disable-randomize", "--seed", "0", "--disable-header-overwrite", "--disable-section-encrypt", "--disable-scrub-metadata", "--disable-unload-support", "--disable-keep-image"}},
+		{name: "aliases", flags: []string{"--compression", "--call-export", "Other"}, options: churro.Options{Entry: "Other", Compress: true, Randomize: true, Seed: 42, HeaderOverwrite: true, SectionEncrypt: true, ScrubMetadata: true, UnloadSupport: true, KeepImage: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -131,7 +132,7 @@ func TestCommandWritesRequestedConversion(t *testing.T) {
 			output := filepath.Join(dir, "chosen output.bin")
 			dll := minimalDLL()
 			writeFile(t, input, dll)
-			args := append([]string(nil), tc.flags...)
+			args := append([]string{"--seed", "42"}, tc.flags...)
 			if tc.defaultOutput {
 				output = input + ".bin"
 			} else {
@@ -166,7 +167,7 @@ func TestCommandPreservesOutputOnFailure(t *testing.T) {
 		{"missing export", minimalDLL(), []string{"--entry", "Missing"}},
 		{"invalid entry name", minimalDLL(), []string{"--entry", strings.Repeat("x", 256)}},
 		{"invalid compressed input", []byte("MZ"), []string{"--compress"}},
-		{"seed without randomization", minimalDLL(), []string{"--seed", "42"}},
+		{"seed without randomization", minimalDLL(), []string{"--disable-randomize", "--seed", "42"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()

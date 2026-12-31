@@ -151,25 +151,31 @@ foreach ($Language in $Languages) {
     $Library = Join-Path $BuildDirectory "$Language.dll"
     $DecoyPath = $Library
     Invoke-Runner "$Language-baseline" $Language 'LoadLibrary' @('--library', $Library)
+    $NoRandom = @('--disable-randomize')
+    $NoHeader = @('--disable-header-overwrite')
+    $NoSections = @('--disable-section-encrypt')
+    $NoScrub = @('--disable-scrub-metadata')
+    $NoUnload = @('--disable-unload-support', '--disable-keep-image')
+    $Seed = @('--seed', '12297829382473034410')
     $Variants = @(
-        [pscustomobject]@{ Mode = 'raw'; CliOptions = @(); Randomized = $false }
-        [pscustomobject]@{ Mode = 'aplib'; CliOptions = @('--compress'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'raw-random'; CliOptions = @('--randomize', '--seed', '12297829382473034410'); Randomized = $true }
-        [pscustomobject]@{ Mode = 'aplib-random'; CliOptions = @('--compress', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
-        [pscustomobject]@{ Mode = 'header'; CliOptions = @('--header-overwrite'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'decoy'; CliOptions = @('--header-overwrite', '--decoy-path', $DecoyPath); Randomized = $false }
-        [pscustomobject]@{ Mode = 'native'; CliOptions = @('--native-path', $Library, '--header-overwrite'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'sections'; CliOptions = @('--section-encrypt'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'sections-aplib'; CliOptions = @('--section-encrypt', '--compress'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'sections-random'; CliOptions = @('--section-encrypt', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
-        [pscustomobject]@{ Mode = 'sections-aplib-random'; CliOptions = @('--section-encrypt', '--compress', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
-        [pscustomobject]@{ Mode = 'scrub'; CliOptions = @('--scrub-metadata'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'native-scrub'; CliOptions = @('--native-path', $Library, '--scrub-metadata'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'unload'; CliOptions = @('--unload-support', '--keep-image'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'unload-release'; CliOptions = @('--unload-support'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'native-unload'; CliOptions = @('--native-path', $Library, '--unload-support'); Randomized = $false }
-        [pscustomobject]@{ Mode = 'unload-secured'; CliOptions = @('--unload-support', '--section-encrypt', '--compress', '--randomize', '--seed', '12297829382473034410'); Randomized = $true }
-        [pscustomobject]@{ Mode = 'exception'; CliOptions = @(); Randomized = $false }
+        [pscustomobject]@{ Mode = 'raw'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload; Randomized = $false }
+        [pscustomobject]@{ Mode = 'aplib'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload + @('--compress'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'raw-random'; CliOptions = $Seed + $NoHeader + $NoSections + $NoScrub + $NoUnload; Randomized = $true }
+        [pscustomobject]@{ Mode = 'aplib-random'; CliOptions = $Seed + $NoHeader + $NoSections + $NoScrub + $NoUnload + @('--compress'); Randomized = $true }
+        [pscustomobject]@{ Mode = 'header'; CliOptions = $NoRandom + $NoSections + $NoScrub + $NoUnload; Randomized = $false }
+        [pscustomobject]@{ Mode = 'decoy'; CliOptions = $NoRandom + $NoSections + $NoScrub + $NoUnload + @('--decoy-path', $DecoyPath); Randomized = $false }
+        [pscustomobject]@{ Mode = 'native'; CliOptions = $NoRandom + $NoSections + $NoScrub + $NoUnload + @('--native-path', $Library); Randomized = $false }
+        [pscustomobject]@{ Mode = 'sections'; CliOptions = $NoRandom + $NoHeader + $NoScrub + $NoUnload; Randomized = $false }
+        [pscustomobject]@{ Mode = 'sections-aplib'; CliOptions = $NoRandom + $NoHeader + $NoScrub + $NoUnload + @('--compress'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'sections-random'; CliOptions = $Seed + $NoHeader + $NoScrub + $NoUnload; Randomized = $true }
+        [pscustomobject]@{ Mode = 'sections-aplib-random'; CliOptions = $Seed + $NoHeader + $NoScrub + $NoUnload + @('--compress'); Randomized = $true }
+        [pscustomobject]@{ Mode = 'scrub'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoUnload; Randomized = $false }
+        [pscustomobject]@{ Mode = 'native-scrub'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoUnload + @('--native-path', $Library); Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub; Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload-release'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + @('--disable-keep-image'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'native-unload'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + @('--native-path', $Library, '--disable-keep-image'); Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload-secured'; CliOptions = $Seed + $NoHeader + $NoScrub + @('--compress', '--disable-keep-image'); Randomized = $true }
+        [pscustomobject]@{ Mode = 'exception'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload; Randomized = $false }
     )
     foreach ($Variant in $Variants) {
         $Mode = $Variant.Mode
@@ -179,7 +185,9 @@ foreach ($Language in $Languages) {
         $GenerationError = $null
         try {
             $CliOptions = @($Variant.CliOptions)
-            if ($Language -eq 'rust' -and $Mode -in @('unload-release', 'unload-secured')) { $CliOptions += '--keep-image' }
+            if ($Language -eq 'rust' -and $Mode -in @('unload-release', 'unload-secured')) {
+                $CliOptions = @($CliOptions | Where-Object { $_ -ne '--disable-keep-image' })
+            }
             $CliArguments = @('--out', $Blob, '--entry', 'StartW') + $CliOptions
             $CliArguments += $Library
             $GenerateExit = Invoke-CLI $CliArguments $GenerateLog
@@ -240,7 +248,7 @@ if ($Languages -contains 'c') {
         $ExpectedStatus = switch ($Failure) { 'config' { 1 } 'aplib-crc' { 12 } 'dllmain' { 10 } }
         try {
             if ($Failure -eq 'dllmain') {
-                $Code = Invoke-CLI @('--out', $Blob, $FailingLibrary) $Log
+                $Code = Invoke-CLI (@('--out', $Blob) + $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload + @($FailingLibrary)) $Log
                 if ($Code -ne 0) { throw "CLI exited with code $Code" }
             } else {
                 $SourceName = if ($Failure -eq 'config') { 'c-raw.bin' } else { 'c-aplib.bin' }

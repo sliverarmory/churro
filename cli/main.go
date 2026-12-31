@@ -15,6 +15,8 @@ var version = "dev"
 func command() *cobra.Command {
 	var output string
 	var options churro.Options
+	var disableRandomize, disableHeaderOverwrite, disableSectionEncrypt bool
+	var disableScrubMetadata, disableUnloadSupport, disableKeepImage bool
 	c := &cobra.Command{
 		Use:           "churro [flags] library.dll",
 		Short:         "Convert a native Windows DLL into position-independent code",
@@ -23,6 +25,12 @@ func command() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(c *cobra.Command, args []string) error {
+			options.Randomize = !disableRandomize
+			options.HeaderOverwrite = !disableHeaderOverwrite
+			options.SectionEncrypt = !disableSectionEncrypt
+			options.ScrubMetadata = !disableScrubMetadata
+			options.UnloadSupport = !disableUnloadSupport
+			options.KeepImage = !disableKeepImage
 			input := args[0]
 			if output == "" {
 				output = input + ".bin"
@@ -91,15 +99,15 @@ func command() *cobra.Command {
 	c.Flags().StringVar(&options.Entry, "call-export", "StartW", "Alias for --entry")
 	c.Flags().BoolVar(&options.Compress, "compress", false, "Compress the DLL with aPLib (AP32)")
 	c.Flags().BoolVar(&options.Compress, "compression", false, "Alias for --compress")
-	c.Flags().BoolVar(&options.Randomize, "randomize", false, "Encrypt and randomize the loader and payload (requires RWX)")
-	c.Flags().Uint64Var(&options.Seed, "seed", 0, "Reproducible randomization seed (requires --randomize)")
-	c.Flags().BoolVar(&options.HeaderOverwrite, "header-overwrite", false, "Erase PE headers, or substitute decoy headers")
+	c.Flags().BoolVar(&disableRandomize, "disable-randomize", false, "Disable loader and payload encryption and randomization")
+	c.Flags().Uint64Var(&options.Seed, "seed", 0, "Reproducible randomization seed (requires randomization)")
+	c.Flags().BoolVar(&disableHeaderOverwrite, "disable-header-overwrite", false, "Preserve PE headers instead of erasing or substituting them")
 	c.Flags().StringVar(&options.DecoyPath, "decoy-path", "", "Back the mapped image with this native PE file")
 	c.Flags().StringVar(&options.NativePath, "native-path", "", "Load the actual DLL through Windows' native loader")
-	c.Flags().BoolVar(&options.SectionEncrypt, "section-encrypt", false, "Encrypt code sections between loader phases")
-	c.Flags().BoolVar(&options.ScrubMetadata, "scrub-metadata", false, "Erase processed relocation and import lookup data")
-	c.Flags().BoolVar(&options.UnloadSupport, "unload-support", false, "Retain context for an explicit unload call")
-	c.Flags().BoolVar(&options.KeepImage, "keep-image", false, "Leave the mapped image resident after unload")
+	c.Flags().BoolVar(&disableSectionEncrypt, "disable-section-encrypt", false, "Disable code section encryption between loader phases")
+	c.Flags().BoolVar(&disableScrubMetadata, "disable-scrub-metadata", false, "Retain processed relocation and import lookup data")
+	c.Flags().BoolVar(&disableUnloadSupport, "disable-unload-support", false, "Do not retain context for an explicit unload call")
+	c.Flags().BoolVar(&disableKeepImage, "disable-keep-image", false, "Release the mapped image after unload")
 	return c
 }
 
