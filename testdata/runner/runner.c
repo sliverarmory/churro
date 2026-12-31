@@ -19,6 +19,7 @@ static uint32_t active_exception_code;
 
 #define PLAIN_DESCRIPTOR_SIZE 480
 #define RANDOMIZED_DECODER_SIZE 4096
+#define DIRECT_SYSCALLS_FLAG 0x200
 
 typedef struct {
     volatile LONG tls_detach;
@@ -83,7 +84,16 @@ static LONG CALLBACK report_exception(EXCEPTION_POINTERS *exception) {
             end = append_hex(end, " type=", info.Type);
         }
     }
-#if defined(__x86_64__)
+#if defined(__i386__)
+    end = append_hex(end, " eax=", exception->ContextRecord->Eax);
+    end = append_hex(end, " ebx=", exception->ContextRecord->Ebx);
+    end = append_hex(end, " ecx=", exception->ContextRecord->Ecx);
+    end = append_hex(end, " edx=", exception->ContextRecord->Edx);
+    end = append_hex(end, " ebp=", exception->ContextRecord->Ebp);
+    end = append_hex(end, " esp=", exception->ContextRecord->Esp);
+    end = append_hex(end, " edi=", exception->ContextRecord->Edi);
+    end = append_hex(end, " esi=", exception->ContextRecord->Esi);
+#elif defined(__x86_64__)
     end = append_hex(end, " rax=", exception->ContextRecord->Rax);
     end = append_hex(end, " rbx=", exception->ContextRecord->Rbx);
     end = append_hex(end, " rcx=", exception->ContextRecord->Rcx);
@@ -129,6 +139,108 @@ static int expect_protection(const void *address, DWORD expected, const char *wh
             (unsigned long)actual, (unsigned long)expected);
     return 1;
 }
+
+#if defined(__x86_64__)
+/* A near jump preserves the original ZwFlushInstructionCache prologue in an
+ * executable trampoline. Direct resolution therefore sees the real SSN while
+ * ordinary ntdll calls increment a counter before issuing the real syscall. */
+typedef struct {
+    unsigned char *target;
+    unsigned char *trampoline;
+    unsigned char original[5];
+    DWORD original_protection;
+    volatile LONG calls;
+    int active;
+} FlushHook;
+
+static void store_le32(unsigned char *p, uint32_t value) {
+    p[0] = (unsigned char)value;
+    p[1] = (unsigned char)(value >> 8);
+    p[2] = (unsigned char)(value >> 16);
+    p[3] = (unsigned char)(value >> 24);
+}
+
+static int install_flush_hook(FlushHook *hook) {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    if (!ntdll) return failure("GetModuleHandleW(ntdll)");
+    unsigned char *target = (unsigned char *)GetProcAddress(ntdll, "NtFlushInstructionCache");
+    if (!target) return failure("GetProcAddress(NtFlushInstructionCache)");
+    /* The usual x64 stub starts with mov r10,rcx; mov eax,SSN. Keep those
+     * eight bytes at the jump destination so hooked-layout decoding remains
+     * on the normal direct-syscall path rather than clean-image fallback. */
+    if (target[0] != 0x4c || target[1] != 0x8b || target[2] != 0xd1 || target[3] != 0xb8) {
+        fprintf(stderr, "Unexpected NtFlushInstructionCache prologue: %02x %02x %02x %02x\n",
+                target[0], target[1], target[2], target[3]);
+        return 1;
+    }
+    memcpy(hook->original, target, sizeof(hook->original));
+    uintptr_t allocation_granularity = 0x10000;
+    uintptr_t aligned = (uintptr_t)target & ~(allocation_granularity - 1);
+    for (uintptr_t distance = allocation_granularity; distance <= 0x70000000 && !hook->trampoline;
+         distance += allocation_granularity) {
+        uintptr_t candidates[2] = { aligned - distance, aligned + distance };
+        for (unsigned i = 0; i < 2; ++i) {
+            unsigned char *trampoline = VirtualAlloc((LPVOID)candidates[i], 4096,
+                                                     MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+            if (!trampoline) continue;
+            int64_t displacement = (int64_t)(trampoline - (target + 5));
+            if (displacement >= INT32_MIN && displacement <= INT32_MAX) {
+                hook->trampoline = trampoline;
+                break;
+            }
+            VirtualFree(trampoline, 0, MEM_RELEASE);
+        }
+    }
+    if (!hook->trampoline) {
+        fputs("Could not allocate an NtFlushInstructionCache trampoline within rel32 range\n", stderr);
+        return 1;
+    }
+    unsigned char *out = hook->trampoline;
+    memcpy(out, target, 8);
+    out += 8;
+    /* r11 is caller-saved and the real stub overwrites it during syscall. */
+    *out++ = 0x49; *out++ = 0xbb; /* mov r11, &hook->calls */
+    uint64_t counter = (uint64_t)(uintptr_t)&hook->calls;
+    memcpy(out, &counter, sizeof(counter));
+    out += sizeof(counter);
+    *out++ = 0x41; *out++ = 0xff; *out++ = 0x03; /* inc dword ptr [r11] */
+    memcpy(out, target + 8, 24); /* syscall and ret, plus harmless tail bytes */
+    if (!FlushInstructionCache(GetCurrentProcess(), hook->trampoline, 4096))
+        return failure("FlushInstructionCache(trampoline)");
+
+    DWORD ignored;
+    if (!VirtualProtect(target, 5, PAGE_EXECUTE_READWRITE, &hook->original_protection))
+        return failure("VirtualProtect(NtFlushInstructionCache)");
+    target[0] = 0xe9;
+    store_le32(target + 1, (uint32_t)(int32_t)(hook->trampoline - (target + 5)));
+    hook->target = target;
+    hook->active = 1;
+    if (!VirtualProtect(target, 5, hook->original_protection, &ignored))
+        return failure("VirtualProtect(restore ntdll protection)");
+    if (!FlushInstructionCache(GetCurrentProcess(), target, 5))
+        return failure("FlushInstructionCache(ntdll hook)");
+    /* The runner's own cache flush above goes through the new hook. */
+    hook->calls = 0;
+    return 0;
+}
+
+static int restore_flush_hook(FlushHook *hook) {
+    if (!hook->active) return 0;
+    int failed = 0;
+    DWORD ignored;
+    if (!VirtualProtect(hook->target, 5, PAGE_EXECUTE_READWRITE, &ignored))
+        failed = failure("VirtualProtect(restore ntdll bytes)") || failed;
+    memcpy(hook->target, hook->original, sizeof(hook->original));
+    if (!VirtualProtect(hook->target, 5, hook->original_protection, &ignored))
+        failed = failure("VirtualProtect(restored ntdll protection)") || failed;
+    if (!FlushInstructionCache(GetCurrentProcess(), hook->target, 5))
+        failed = failure("FlushInstructionCache(restored ntdll)") || failed;
+    hook->active = 0;
+    if (!VirtualFree(hook->trampoline, 0, MEM_RELEASE))
+        failed = failure("VirtualFree(ntdll trampoline)") || failed;
+    return failed;
+}
+#endif
 
 static int check_outer_memory(const unsigned char *blob, size_t length) {
     if (expect_protection(blob, PAGE_EXECUTE_READ, "Loader")) return 1;
@@ -249,6 +361,7 @@ int main(int argc, char **argv) {
     int wait_on_success = 0;
     int rwx = 0;
     int async_unload = 0;
+    int hook_flush = 0;
     int remaining = 1;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--wait")) {
@@ -260,6 +373,9 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--async-unload")) {
             if (async_unload) return 2;
             async_unload = 1;
+        } else if (!strcmp(argv[i], "--hook-flush")) {
+            if (hook_flush) return 2;
+            hook_flush = 1;
         } else {
             argv[remaining++] = argv[i];
         }
@@ -299,7 +415,7 @@ int main(int argc, char **argv) {
         path = argv[3];
     }
     if (!path) {
-        fputs("usage: runner [--wait] [--rwx] [--async-unload] [--offset multiple-of-4] FILE.bin | [--wait] --library FILE.dll\n", stderr);
+        fputs("usage: runner [--wait] [--rwx] [--async-unload] [--hook-flush] [--offset multiple-of-4] FILE.bin | [--wait] --library FILE.dll\n", stderr);
         return 2;
     }
     FILE *file = fopen(path, "rb");
@@ -316,7 +432,9 @@ int main(int argc, char **argv) {
     size_t payload_offset = randomized ? read_le32(blob + 244) : plain_loader_size(blob, (size_t)length);
     size_t config_offset = payload_offset ? payload_offset - PLAIN_DESCRIPTOR_SIZE : 0;
     uint32_t plain_flags = payload_offset && !randomized ? read_le32(blob + config_offset + 12) : 0;
-    int initial_rwx = rwx || (plain_flags & 32);
+    /* Direct stubs are patched with their SSNs before the API resolver is
+     * available, so direct profiles need the same initial RWX as section gates. */
+    int initial_rwx = rwx || (plain_flags & (32 | DIRECT_SYSCALLS_FLAG));
     DWORD previous;
     if (randomized || initial_rwx || !payload_offset) {
         /* Unknown and randomized layouts retain the original whole-range
@@ -351,6 +469,22 @@ int main(int argc, char **argv) {
         if (!async_thread) return failure("CreateThread");
         CloseHandle(async_thread);
     }
+#if defined(__x86_64__)
+    FlushHook flush_hook;
+    memset(&flush_hook, 0, sizeof(flush_hook));
+    if (hook_flush) {
+        if (!(plain_flags & DIRECT_SYSCALLS_FLAG)) {
+            fputs("--hook-flush requires a non-randomized direct-syscall profile\n", stderr);
+            return 2;
+        }
+        if (install_flush_hook(&flush_hook)) return 1;
+    }
+#else
+    if (hook_flush) {
+        fputs("--hook-flush currently requires the amd64 runner\n", stderr);
+        return 2;
+    }
+#endif
     uint32_t result = 0;
 #if defined(__i386__)
     exception_jump_valid = 1;
@@ -405,6 +539,25 @@ int main(int argc, char **argv) {
         }
     }
     if (!result && !flush_failed && !runtime_failed && wait_on_success) Sleep(INFINITE);
+#if defined(__x86_64__)
+    if (hook_flush) {
+        int hook_failed = 0;
+        if (flush_hook.calls != 0) {
+            fprintf(stderr, "Direct profile made %ld hooked NtFlushInstructionCache calls\n", flush_hook.calls);
+            hook_failed = 1;
+        }
+        /* Prove that the trampoline works independently of Churro, then restore
+         * ntdll before the runner releases its own allocations. */
+        LONG (NTAPI *ordinary_flush)(HANDLE, PVOID, SIZE_T) = (LONG (NTAPI *)(HANDLE, PVOID, SIZE_T))(void *)flush_hook.target;
+        if (ordinary_flush(GetCurrentProcess(), base, allocation) < 0 || flush_hook.calls != 1) {
+            fprintf(stderr, "Ordinary NtFlushInstructionCache control count is %ld, expected 1\n", flush_hook.calls);
+            hook_failed = 1;
+        }
+        if (restore_flush_hook(&flush_hook)) hook_failed = 1;
+        if (!hook_failed) puts("CHURRO_DIRECT_HOOK_BYPASS=1");
+        runtime_failed = hook_failed || runtime_failed;
+    }
+#endif
     if (!RemoveVectoredExceptionHandler(handler)) runtime_failed = failure("RemoveVectoredExceptionHandler") || runtime_failed;
     else fputs("CHURRO_HANDLER_REMOVED\n", stderr);
     if (!VirtualFree(base, 0, MEM_RELEASE)) runtime_failed = failure("VirtualFree") || runtime_failed;

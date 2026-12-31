@@ -27,10 +27,13 @@ make test
 
 `--call-export` aliases `--entry`; `--compression` aliases `--compress`.
 Randomization, header overwriting, section encryption, metadata scrubbing,
-unload support, and image retention are enabled by default. Disable them with
-`--disable-randomize`, `--disable-header-overwrite`, `--disable-section-encrypt`,
-`--disable-scrub-metadata`, `--disable-unload-support`, and
-`--disable-keep-image`, respectively. Compression remains opt-in.
+unload support, image retention, and direct NT syscalls are enabled by default.
+Disable them with `--disable-randomize`, `--disable-header-overwrite`,
+`--disable-section-encrypt`, `--disable-scrub-metadata`,
+`--disable-unload-support`, `--disable-keep-image`, and
+`--disable-direct-syscalls`, respectively. Compression remains opt-in.
+`Options{}` retains the legacy ntdll/kernel32 backend; Go callers opt into direct
+mode with `DirectSyscalls: true`.
 On Windows the CLI is `churro.exe`.
 Without `--out`, the output is `<input>.bin`. Conversion errors leave an existing
 output untouched, and the CLI refuses to overwrite the source DLL.
@@ -77,13 +80,24 @@ through Windows' native loader, providing normal PEB registration, TLS,
 `DllMain`, and loader-managed unwind behavior; it requires the DLL file at that
 runtime path. The two path options are mutually exclusive.
 
+Direct mode discovers service numbers from the process-architecture ntdll at
+runtime and uses per-service native stubs for allocation, free, protection,
+cache flushing, file open/close, and section create/map/unmap. Hooked or
+unrecognized stubs use bounded RVA-order recovery and, when necessary, a fresh
+`SEC_IMAGE` ntdll view. Ambiguity fails with `BOOTSTRAP`; direct mode never
+silently falls back to the hooked service export. It bypasses hooks on those NT
+services, not the remaining `Ldr*`/`Rtl*` helpers, payload dependencies, ETW, or
+kernel callbacks. Use `--disable-direct-syscalls` for explicit compatibility
+mode.
+
 Header overwriting zeroes mapped headers or replaces them with saved decoy
 headers. Use `--disable-header-overwrite` for payloads that inspect their own
 headers.
 Plain executions finish with loader RX plus payload R pages; randomized
 executions begin with RWX for in-place decoding and transition to the same RX/R
-layout. Section-encrypted loaders also begin with RWX because bootstrap must
-decrypt its hash code before resolving the protection APIs.
+layout. Section-encrypted and direct-syscall loaders also begin with RWX because
+bootstrap must decrypt code or publish resident descriptors and ARM64 stubs
+before resolving the protection APIs.
 
 Section encryption encrypts four loader code groups between bootstrap, payload
 decode, AP32 decompression, and mapping phases. Metadata scrubbing erases the

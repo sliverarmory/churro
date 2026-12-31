@@ -14,11 +14,20 @@ func TestMatrixCoverage(t *testing.T) {
 		t.Fatalf("matrix: %d cases, %v", len(cases), err)
 	}
 	seen := make(map[string]bool)
+	direct, legacy := 0, 0
 	for _, c := range cases {
-		if seen[c.name()] || c.Status != "not_run" {
-			t.Fatalf("duplicate or already completed case: %+v", c)
+		if seen[c.name()] || c.Status != "not_run" || c.SyscallMode != syscallMode(c.Compression) {
+			t.Fatalf("duplicate, already completed, or wrong syscall mode case: %+v", c)
 		}
 		seen[c.name()] = true
+		if c.SyscallMode == "legacy" {
+			legacy++
+		} else {
+			direct++
+		}
+	}
+	if direct != 52 || legacy != 16 {
+		t.Fatalf("direct/legacy profile counts = %d/%d, want 52/16", direct, legacy)
 	}
 	for _, name := range []string{"mtls-session-raw", "mtls-session-aplib", "http-beacon-aplib", "mtls-session-raw-random", "http-beacon-aplib-random", "mtls-session-header", "mtls-session-decoy", "http-beacon-native", "mtls-session-sections", "http-beacon-sections-aplib-random", "mtls-session-scrub", "http-beacon-native-scrub", "http-beacon-unload", "mtls-session-unload-release", "http-beacon-native-unload", "mtls-session-unload-secured"} {
 		if !seen[name] {

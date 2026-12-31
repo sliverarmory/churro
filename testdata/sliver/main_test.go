@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,6 +55,26 @@ func TestNativeCompilerIsolation(t *testing.T) {
 	}
 	if !strings.Contains(joined, "SLIVER_CC_32=") || !strings.Contains(joined, "cc -target x86-windows-gnu") {
 		t.Fatal("missing 386 compiler override")
+	}
+}
+
+func TestDirectAndLegacyConversionArguments(t *testing.T) {
+	cases, err := matrixCases("mtls", "session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		args := conversionArguments(c.Compression, "sliver.dll", "sliver.bin")
+		legacy := slices.Contains(args, "--disable-direct-syscalls")
+		if legacy != legacySyscallProfile(c.Compression) {
+			t.Errorf("%s direct disable argument = %t, syscall mode %s: %v", c.Compression, legacy, c.SyscallMode, args)
+		}
+		if c.SyscallMode == "legacy" && !legacy || c.SyscallMode == "direct" && legacy {
+			t.Errorf("%s report and CLI syscall modes disagree: %v", c.Compression, args)
+		}
+		if len(args) < 2 || args[len(args)-1] != "sliver.dll" || args[0] != "--call-export" || args[1] != "StartW" {
+			t.Errorf("%s conversion arguments changed unexpectedly: %v", c.Compression, args)
+		}
 	}
 }
 

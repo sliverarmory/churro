@@ -147,12 +147,15 @@ try {
     $ExpectedCases = @{}
     foreach ($Transport in @('mtls', 'http')) {
         foreach ($Mode in @('session', 'beacon')) {
-            foreach ($Compression in @('raw', 'aplib', 'raw-random', 'aplib-random', 'header', 'decoy', 'native', 'sections', 'sections-aplib', 'sections-random', 'sections-aplib-random', 'scrub', 'native-scrub', 'unload', 'unload-release', 'native-unload', 'unload-secured')) { $ExpectedCases["$Transport/$Mode/$Compression"] = $true }
+            foreach ($Compression in @('raw', 'aplib', 'raw-random', 'aplib-random', 'header', 'decoy', 'native', 'sections', 'sections-aplib', 'sections-random', 'sections-aplib-random', 'scrub', 'native-scrub', 'unload', 'unload-release', 'native-unload', 'unload-secured')) {
+                $ExpectedCases["$Transport/$Mode/$Compression"] = if ($Compression -in @('raw', 'decoy', 'native', 'unload')) { 'legacy' } else { 'direct' }
+            }
         }
     }
     foreach ($Case in $Report.cases) {
         $Key = "$($Case.transport)/$($Case.implant_mode)/$($Case.compression)"
         if ($Case.status -cne 'pass' -or -not $ExpectedCases.ContainsKey($Key)) { throw "Missing, duplicate, or failed case: $Key" }
+        if ($Case.syscall_mode -cne $ExpectedCases[$Key]) { throw "Wrong direct/legacy syscall mode: $Key" }
         if ($Case.pid -le 0 -or $Case.ping_nonce -ne 0x5a17c0de -or $Case.payload_bytes -le 0 -or
             $Case.library_sha256 -cnotmatch '^[0-9a-f]{64}$' -or $Case.payload_sha256 -cnotmatch '^[0-9a-f]{64}$') {
             throw "Missing process, Ping, or payload evidence: $Key"
@@ -167,7 +170,10 @@ try {
         $ExpectedCases.Remove($Key)
     }
     if ($ExpectedCases.Count -ne 0) { throw 'Sliver E2E omitted required cases.' }
-    Write-Host "Passed all four LoadLibrary controls and 68 Windows/$Architecture converted Sliver loopback cases."
+    $DirectCount = @($Report.cases | Where-Object { $_.syscall_mode -ceq 'direct' }).Count
+    $LegacyCount = @($Report.cases | Where-Object { $_.syscall_mode -ceq 'legacy' }).Count
+    if ($DirectCount -ne 52 -or $LegacyCount -ne 16) { throw 'Sliver E2E direct/legacy profile counts changed.' }
+    Write-Host "Passed all four LoadLibrary controls and 68 Windows/$Architecture converted Sliver loopback cases (52 direct, 16 legacy)."
 } finally {
     try {
         if ($Started -and -not $Process.HasExited) {

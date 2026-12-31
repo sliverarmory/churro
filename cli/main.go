@@ -16,7 +16,7 @@ func command() *cobra.Command {
 	var output string
 	var options churro.Options
 	var disableRandomize, disableHeaderOverwrite, disableSectionEncrypt bool
-	var disableScrubMetadata, disableUnloadSupport, disableKeepImage bool
+	var disableScrubMetadata, disableUnloadSupport, disableKeepImage, disableDirectSyscalls bool
 	c := &cobra.Command{
 		Use:           "churro [flags] library.dll",
 		Short:         "Convert a native Windows DLL into position-independent code",
@@ -31,6 +31,7 @@ func command() *cobra.Command {
 			options.ScrubMetadata = !disableScrubMetadata
 			options.UnloadSupport = !disableUnloadSupport
 			options.KeepImage = !disableKeepImage
+			options.DirectSyscalls = !disableDirectSyscalls
 			input := args[0]
 			if output == "" {
 				output = input + ".bin"
@@ -108,6 +109,7 @@ func command() *cobra.Command {
 	c.Flags().BoolVar(&disableScrubMetadata, "disable-scrub-metadata", false, "Retain processed relocation and import lookup data")
 	c.Flags().BoolVar(&disableUnloadSupport, "disable-unload-support", false, "Do not retain context for an explicit unload call")
 	c.Flags().BoolVar(&disableKeepImage, "disable-keep-image", false, "Release the mapped image after unload")
+	c.Flags().BoolVar(&disableDirectSyscalls, "disable-direct-syscalls", false, "Use ntdll/kernel32 APIs instead of direct NT system calls")
 	return c
 }
 

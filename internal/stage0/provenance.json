@@ -2,27 +2,28 @@
   "version": 1,
   "compiler": "zig 0.17.1",
   "sources": {
-    "genstage0/main.go": "ad77a5713b03ae35fd032bd96151e23677ebda03150582f9da3020c337b47eed",
-    "linker.ld": "6a262619e9b866df7dfe85b21ccb5bcaced6bd6e3e7018fee9bb95f82a6d1580",
-    "stage0.c": "ad8c3c1810000861676f99da2aec0759ed9bbbf1e8c58db868ddd1ac3843d14e",
+    "genstage0/main.go": "85967eaf74fa183d46c08f76304dd5b7deaeb0ab248f753bbbb24df0fd949a08",
+    "linker.ld": "ac8b942ab039b9cadd8c60643674f700e06952522df8eb1f3231ec09b05d3d89",
+    "stage0.c": "cffbe139d71d87f817ba52aebcd79ebe7bd23da9045c5316c6653503c4f02ee5",
+    "syscalls.S": "fb3b7f603f8633ab3f3c08f4e9bce07ac7fb9c3c4254327f28e2ea09f36806dd",
     "unwind_begin.S": "ae67e83f35546abb7a53b548d1f0a3d6ecd65761ff48114c08bc93d7e552a1fe",
     "unwind_end.S": "e7d9678388e8a2296d5e4df43eb01782ce0e7e42a85c9d87eb4f928f6bae1cd2"
   },
   "blobs": {
     "stage0_windows_386.bin": {
       "architecture": "386",
-      "size": 32768,
-      "sha256": "da730bfccb315269542c0912e7d46bb701e6064bf2e227ab5bdc012458d92325"
+      "size": 77824,
+      "sha256": "06fa0949cbaca99283e7134dd9828b35405f651096244270b73bc8b49d192869"
     },
     "stage0_windows_amd64.bin": {
       "architecture": "amd64",
-      "size": 53248,
-      "sha256": "22b9467ae738be38c5a5ede68c3791f4203e6a5edab3f5191370ea3cedad7e56"
+      "size": 98304,
+      "sha256": "d49e4b0493222e0876ba69a88a39fffc86d58dde39649e35d338af6aa18de378"
     },
     "stage0_windows_arm64.bin": {
       "architecture": "arm64",
-      "size": 53248,
-      "sha256": "ddb8d0e50a22d12523d3c4a63bd190ae5ecc4e00d512a0dd09191b8c494ac292"
+      "size": 98304,
+      "sha256": "51cd3e96c741d253418df343287fa3517c9419a46db6b7b807c7ce5d4acb7458"
     }
   }
 }

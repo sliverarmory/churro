@@ -9,9 +9,11 @@ The default matrix is mTLS and HTTP × session/beacon × seventeen profiles:
 first checks it with ordinary Windows `LoadLibrary`, then raw, AP32, randomized,
 header-overwrite, decoy, native-loader, section-encryption, metadata-scrubbing,
 section-plus-compression/randomization, native-scrub, and explicit-unload cases
-use the current Churro CLI and C runner. Sliver's
-shellcode conversion and encoders are not used. `RunAtLoad` is false and the
-selected export is `StartW`.
+use the current Churro CLI and C runner. Fifty-two cases use direct syscalls;
+raw, decoy, native, and unload explicitly select the legacy backend for sixteen
+compatibility cases without changing the total. Reports record the mode per case.
+Sliver's shellcode conversion and encoders are not used. `RunAtLoad` is false and
+the selected export is `StartW`.
 
 The default `-library-baseline=true` adds four ordinary DLL controls per full
 matrix, separate from the 68 converted cases. Each control requires the same

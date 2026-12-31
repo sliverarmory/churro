@@ -6,6 +6,37 @@ with a [machine-readable record](parser-native-verification.json). Those checks
 cover parser validation and standard Windows DLL lifecycle using benign
 fixtures; they do not establish completion of Phase 3 or custom-loader testing.
 
+## Direct syscalls — 2026-12-31 UTC
+
+The direct-syscall sources and generated loaders passed the complete C/Rust/Go
+matrix on Server 2019 AMD64 and 386 under WoW64. Each run executed 137/137 cases
+at offsets 0 and 16 with raw/AP32, randomization, section encryption, decoy,
+native mapping, scrubbing, exception, and unload profiles. The original matrix
+used direct mode by default; raw, decoy, native, and unload compatibility cases
+explicitly disabled it. The AMD64 raw case also passed the counting
+`NtFlushInstructionCache` hook check: Churro made zero hooked calls and the
+ordinary ntdll control made one.
+
+| Windows host OS | Process architecture | Result |
+|---|---|---|
+| Server 2019 Datacenter Evaluation, 10.0.17763 | amd64 | 137/137 passed, including ntdll hook bypass |
+| Server 2019 Datacenter Evaluation, 10.0.17763 | 386 under WoW64 | 137/137 passed |
+
+| Architecture | Loader bytes | SHA-256 |
+|---|---:|---|
+| 386 | 77,824 | `06fa0949cbaca99283e7134dd9828b35405f651096244270b73bc8b49d192869` |
+| amd64 | 98,304 | `d49e4b0493222e0876ba69a88a39fffc86d58dde39649e35d338af6aa18de378` |
+| arm64 | 98,304 | `51cd3e96c741d253418df343287fa3517c9419a46db6b7b807c7ce5d4acb7458` |
+
+Reports and exact case logs remain under `build/goad-amd64-reviewed/` and
+`build/goad-386-turbo/`; [the sanitized machine-readable record](direct-syscall-verification.json)
+omits lab credentials and connection details. ARM64 was cross-built but not
+executed in this GOAD run. Windows 10/11, Server 2016/2022/2025, native 386,
+emulated AMD64 on ARM64, and native ARM64 remain separate runtime coverage
+items, not implied passes. Host-side validation also passed all Go tests, the
+race detector, vet, conversion fuzzing, all three cross-builds, and reproducible
+loader regeneration.
+
 ## Historical verification — 2026-12-24 UTC
 
 The pre-existing records below are retained for context and were not rerun as

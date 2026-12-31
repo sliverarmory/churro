@@ -11,6 +11,8 @@ const DecoderSize = 4096
 
 const (
 	randomizedDescriptorSize = 480
+	descriptorFlagsOffset    = 12
+	directSyscallsFlag       = 0x200
 	descriptorHashIVOffset   = 32
 	descriptorKeyOffset      = 40
 	descriptorCounterOffset  = 56
@@ -40,15 +42,40 @@ var descriptorAPINames = [...]string{
 	"NtProtectVirtualMemory",
 }
 
+var directDescriptorAPINames = [...]string{
+	"ntdll.dll",
+	"RtlDosPathNameToNtPathName_U",
+	"LdrLoadDll",
+	"LdrGetProcedureAddress",
+	"LdrUnloadDll",
+	"NtAllocateVirtualMemory",
+	"NtFreeVirtualMemory",
+	"RtlFreeHeap",
+	"NtFlushInstructionCache",
+	"RtlAddFunctionTable",
+	"RtlDeleteFunctionTable",
+	"NtCreateSection",
+	"NtMapViewOfSection",
+	"NtUnmapViewOfSection",
+	"NtOpenFile",
+	"NtClose",
+	"NtProtectVirtualMemory",
+}
+
 // PatchHashes writes the hash IV and all seventeen ordered name hashes into config.
 // config must begin at the trailing 480-byte descriptor; all other fields are
 // left unchanged. An IV of zero is useful for non-randomized loader images.
+// Descriptor flag 0x200 selects the direct-syscall hash profile.
 func PatchHashes(config []byte, iv uint64) error {
 	if len(config) < randomizedDescriptorSize {
 		return fmt.Errorf("stage0: config is %d bytes, need at least %d", len(config), randomizedDescriptorSize)
 	}
 	binary.LittleEndian.PutUint64(config[descriptorHashIVOffset:], iv)
-	for i, name := range descriptorAPINames {
+	names := descriptorAPINames
+	if binary.LittleEndian.Uint32(config[descriptorFlagsOffset:])&directSyscallsFlag != 0 {
+		names = directDescriptorAPINames
+	}
+	for i, name := range names {
 		binary.LittleEndian.PutUint64(config[descriptorHashesOffset+i*8:], maruHash(name, iv))
 	}
 	return nil

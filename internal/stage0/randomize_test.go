@@ -9,6 +9,27 @@ import (
 	"testing"
 )
 
+func TestPatchHashesDirectProfile(t *testing.T) {
+	config := testBytes(randomizedDescriptorSize+8, 0x27)
+	binary.LittleEndian.PutUint32(config[descriptorFlagsOffset:], binary.LittleEndian.Uint32(config[descriptorFlagsOffset:])|directSyscallsFlag)
+	original := bytes.Clone(config)
+	const iv = uint64(0xfedcba9876543210)
+	if err := PatchHashes(config, iv); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range directDescriptorAPINames {
+		got := binary.LittleEndian.Uint64(config[descriptorHashesOffset+i*8:])
+		if want := maruHash(name, iv); got != want {
+			t.Errorf("direct hash %d (%s) = %016x, want %016x", i, name, got, want)
+		}
+	}
+	if !bytes.Equal(config[:descriptorHashIVOffset], original[:descriptorHashIVOffset]) ||
+		!bytes.Equal(config[descriptorKeyOffset:descriptorHashesOffset], original[descriptorKeyOffset:descriptorHashesOffset]) ||
+		!bytes.Equal(config[randomizedDescriptorSize:], original[randomizedDescriptorSize:]) {
+		t.Fatal("PatchHashes changed a field outside the IV and hashes")
+	}
+}
+
 func TestRandomizeRoundtripAllArchitectures(t *testing.T) {
 	for _, arch := range []string{"386", "amd64", "arm64"} {
 		t.Run(arch, func(t *testing.T) {
@@ -82,6 +103,29 @@ func TestRandomizeRoundtripAllArchitectures(t *testing.T) {
 				t.Fatal("output aliases an input")
 			}
 		})
+	}
+}
+
+func TestRandomizeRetainsDirectHashProfile(t *testing.T) {
+	loader := testLoader(512)
+	descriptor := loader[len(loader)-randomizedDescriptorSize:]
+	binary.LittleEndian.PutUint32(descriptor[descriptorFlagsOffset:], binary.LittleEndian.Uint32(descriptor[descriptorFlagsOffset:])|directSyscallsFlag)
+	seed := testBytes(DecoderSize+57, 0x72)
+	image, err := Randomize("amd64", loader, testBytes(97, 0x31), bytes.NewReader(seed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decodedLoader, _ := decodeImageForTest(t, image, len(loader))
+	descriptor = decodedLoader[len(decodedLoader)-randomizedDescriptorSize:]
+	if got := binary.LittleEndian.Uint32(descriptor[descriptorFlagsOffset:]); got&directSyscallsFlag == 0 {
+		t.Fatalf("direct-syscall flag was not retained: flags = %#x", got)
+	}
+	iv := binary.LittleEndian.Uint64(seed[:8])
+	for i, name := range directDescriptorAPINames {
+		got := binary.LittleEndian.Uint64(descriptor[descriptorHashesOffset+i*8:])
+		if want := maruHash(name, iv); got != want {
+			t.Errorf("randomized direct hash %d (%s) = %016x, want %016x", i, name, got, want)
+		}
 	}
 }
 

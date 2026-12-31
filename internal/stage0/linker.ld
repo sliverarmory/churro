@@ -4,8 +4,8 @@ SECTIONS
 {
   .text 0 : {
     KEEP(*(.text.churro_start))
-    *(.text.churro_resident*)
-    *(.data.churro_resident)
+    KEEP(*(.text.churro_resident*))
+    KEEP(*(.data.churro_resident*))
 
     . = ALIGN(4096);
     churro_hash_start = .;

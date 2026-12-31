@@ -32,7 +32,7 @@ required. The final 480 bytes are little-endian configuration:
 | --- | --- | --- |
 | 0 | 8 | `CHURRO01` |
 | 8 | 4 | Version `2` |
-| 12 | 4 | Flags: bit 0 AP32; bit 1 encryption; bit 2 headers; bit 3 decoy; bit 4 native; bit 5 sections; bit 6 unload; bit 7 scrub; bit 8 keep image |
+| 12 | 4 | Flags: bit 0 AP32; bit 1 encryption; bit 2 headers; bit 3 decoy; bit 4 native; bit 5 sections; bit 6 unload; bit 7 scrub; bit 8 keep image; bit 9 direct syscalls |
 | 16 | 4 | Appended payload length |
 | 20 | 4 | Uncompressed DLL length |
 | 24 | 4 | Validated named-export RVA |
@@ -64,8 +64,21 @@ outputs decode in place and therefore require writable executable memory. ARM64
 uses barriers before entry and Windows' instruction-cache flush after bootstrap.
 
 The loader finds ntdll through the current process's PEB and resolves its loader
-APIs. Imports use Windows' own `LdrLoadDll`/`LdrGetProcedureAddress`, including
-forwarded names and ordinals. Successful initialization wipes and releases the
+APIs. Direct profiles use nine resident stubs and immutable per-service
+descriptors outside all encrypted groups. Runtime export decoding, sorted `Zw*`
+recovery, and a clean-image fallback discover service words without per-build
+tables. AMD64 uses `syscall`, 386 selects `int 0x2e` or the WOW64 gate, and ARM64
+patches individual `svc` instructions before the full local and direct cache
+publication sequence. Descriptor bit 9 requires initial RWX and selects direct
+hash names; the descriptor layout and version remain unchanged.
+
+Direct adapters replace allocation/free, protection, instruction-cache flush,
+decoy open/close, and section create/map/unmap. Decoy paths are converted with
+`RtlDosPathNameToNtPathName_U` and released through the process heap. Initialization
+fails closed with `BOOTSTRAP` on ambiguity and never silently invokes the hooked
+NT export. `Ldr*`, unwind registration, and the two Rtl path/heap helpers remain
+ordinary hookable user-mode calls. Imports use Windows' own
+`LdrLoadDll`/`LdrGetProcedureAddress`, including forwarded names and ordinals. Successful initialization wipes and releases the
 dependency-tracking array and AP32 plaintext staging buffer before the export.
 Image views are created with `NtCreateSection`/`NtMapViewOfSection`, initially
 writable and executable. Page-file-backed views are `MEM_MAPPED`; decoy views

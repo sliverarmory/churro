@@ -264,38 +264,7 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 	}
 	// Requesting Sliver SHELLCODE would select Sliver's own backend. Always use
 	// this checkout's CLI to convert the generated shared library instead.
-	args := []string{"--call-export", "StartW", "-o", blob}
-	if strings.Contains(c.Compression, "aplib") {
-		args = append(args, "--compress")
-	}
-	if strings.HasSuffix(c.Compression, "-random") || c.Compression == "unload-secured" {
-		args = append(args, "--seed", "12297829382473034410")
-	} else {
-		args = append(args, "--disable-randomize")
-	}
-	if c.Compression != "header" && c.Compression != "decoy" && c.Compression != "native" {
-		args = append(args, "--disable-header-overwrite")
-	}
-	switch c.Compression {
-	case "sections", "sections-aplib", "sections-random", "sections-aplib-random", "unload-secured":
-	default:
-		args = append(args, "--disable-section-encrypt")
-	}
-	if c.Compression != "scrub" && c.Compression != "native-scrub" {
-		args = append(args, "--disable-scrub-metadata")
-	}
-	switch c.Compression {
-	case "decoy":
-		args = append(args, "--decoy-path", library)
-	case "native", "native-scrub", "native-unload":
-		args = append(args, "--native-path", library)
-	}
-	switch c.Compression {
-	case "unload", "unload-release", "native-unload", "unload-secured":
-	default:
-		args = append(args, "--disable-unload-support", "--disable-keep-image")
-	}
-	args = append(args, library)
+	args := conversionArguments(c.Compression, library, blob)
 	if err := runCommand(ctx, 3*time.Minute, env, filepath.Join(logDir, "conversion.log"), opts.churro, args...); err != nil {
 		return fmt.Errorf("convert shared library: %w", err)
 	}
@@ -365,6 +334,62 @@ func runCase(ctx context.Context, opts options, rpc rpcpb.SliverRPCClient, serve
 		c.Unloaded = true
 	}
 	return nil
+}
+
+// Four existing profiles cover explicit legacy mode without expanding the
+// 68-case full matrix; every other profile retains the CLI's direct default.
+func legacySyscallProfile(profile string) bool {
+	switch profile {
+	case "raw", "decoy", "native", "unload":
+		return true
+	default:
+		return false
+	}
+}
+
+func syscallMode(profile string) string {
+	if legacySyscallProfile(profile) {
+		return "legacy"
+	}
+	return "direct"
+}
+
+func conversionArguments(profile, library, blob string) []string {
+	args := []string{"--call-export", "StartW", "-o", blob}
+	if legacySyscallProfile(profile) {
+		args = append(args, "--disable-direct-syscalls")
+	}
+	if strings.Contains(profile, "aplib") {
+		args = append(args, "--compress")
+	}
+	if strings.HasSuffix(profile, "-random") || profile == "unload-secured" {
+		args = append(args, "--seed", "12297829382473034410")
+	} else {
+		args = append(args, "--disable-randomize")
+	}
+	if profile != "header" && profile != "decoy" && profile != "native" {
+		args = append(args, "--disable-header-overwrite")
+	}
+	switch profile {
+	case "sections", "sections-aplib", "sections-random", "sections-aplib-random", "unload-secured":
+	default:
+		args = append(args, "--disable-section-encrypt")
+	}
+	if profile != "scrub" && profile != "native-scrub" {
+		args = append(args, "--disable-scrub-metadata")
+	}
+	switch profile {
+	case "decoy":
+		args = append(args, "--decoy-path", library)
+	case "native", "native-scrub", "native-unload":
+		args = append(args, "--native-path", library)
+	}
+	switch profile {
+	case "unload", "unload-release", "native-unload", "unload-secured":
+	default:
+		args = append(args, "--disable-unload-support", "--disable-keep-image")
+	}
+	return append(args, library)
 }
 
 func isUnloadProfile(profile string) bool {

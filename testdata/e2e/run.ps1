@@ -121,6 +121,12 @@ function Invoke-Runner([string]$Name, [string]$Language, [string]$Mode, [string[
         if ($Output -notmatch ('(?m)^CHURRO_RUNNER_ARCH=' + $Architecture + '\r?$')) {
             throw "Runner architecture does not match requested $Architecture"
         }
+        if ($RunnerArguments -contains '--hook-flush') {
+            $HookMarker = '(?m)^CHURRO_DIRECT_HOOK_BYPASS=1\r?$'
+            if ([regex]::Matches($Output, $HookMarker).Count -ne 1) {
+                throw 'Missing or duplicate direct ntdll hook bypass marker'
+            }
+        }
         if ($Mode -like 'unload*' -or $Mode -eq 'native-unload') {
             $ErrorOutput = [IO.File]::ReadAllText($Stderr)
             $UnloadMarkers = @('CHURRO_UNLOAD_BEGIN', 'CHURRO_UNLOAD_END=0', 'CHURRO_UNLOAD_AGAIN=1', 'CHURRO_HANDLER_REMOVED', 'CHURRO_BUFFER_FREED')
@@ -156,6 +162,7 @@ foreach ($Language in $Languages) {
     $NoSections = @('--disable-section-encrypt')
     $NoScrub = @('--disable-scrub-metadata')
     $NoUnload = @('--disable-unload-support', '--disable-keep-image')
+    $NoDirect = @('--disable-direct-syscalls')
     $Seed = @('--seed', '12297829382473034410')
     $Variants = @(
         [pscustomobject]@{ Mode = 'raw'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload; Randomized = $false }
@@ -176,6 +183,12 @@ foreach ($Language in $Languages) {
         [pscustomobject]@{ Mode = 'native-unload'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + @('--native-path', $Library, '--disable-keep-image'); Randomized = $false }
         [pscustomobject]@{ Mode = 'unload-secured'; CliOptions = $Seed + $NoHeader + $NoScrub + @('--compress', '--disable-keep-image'); Randomized = $true }
         [pscustomobject]@{ Mode = 'exception'; CliOptions = $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload; Randomized = $false }
+        # Keep the complete original matrix direct by default, then exercise
+        # representative legacy resolution paths explicitly at both offsets.
+        [pscustomobject]@{ Mode = 'raw-legacy'; CliOptions = $NoDirect + $NoRandom + $NoHeader + $NoSections + $NoScrub + $NoUnload; Randomized = $false }
+        [pscustomobject]@{ Mode = 'decoy-legacy'; CliOptions = $NoDirect + $NoRandom + $NoSections + $NoScrub + $NoUnload + @('--decoy-path', $DecoyPath); Randomized = $false }
+        [pscustomobject]@{ Mode = 'native-legacy'; CliOptions = $NoDirect + $NoRandom + $NoSections + $NoScrub + $NoUnload + @('--native-path', $Library); Randomized = $false }
+        [pscustomobject]@{ Mode = 'unload-legacy'; CliOptions = $NoDirect + $NoRandom + $NoHeader + $NoSections + $NoScrub; Randomized = $false }
     )
     foreach ($Variant in $Variants) {
         $Mode = $Variant.Mode
@@ -202,10 +215,10 @@ foreach ($Language in $Languages) {
         $ExpectedNativePath = ''
         if ($Mode -eq 'header') {
             $ExpectedHeader = 'zero'
-        } elseif ($Mode -eq 'decoy') {
+        } elseif ($Mode -in @('decoy', 'decoy-legacy')) {
             $ExpectedType = 'image'
             $ExpectedHeader = 'decoy'
-        } elseif ($Mode -eq 'native') {
+        } elseif ($Mode -in @('native', 'native-legacy')) {
             $ExpectedType = 'image'
             $ExpectedHeader = 'zero'
             $ExpectedNativePath = $Library
@@ -225,6 +238,9 @@ foreach ($Language in $Languages) {
             } else {
                 $RunnerArguments = @('--offset', "$Offset")
                 if ($Variant.Randomized) { $RunnerArguments += '--rwx' }
+                if ($Architecture -eq 'amd64' -and $Language -eq 'c' -and $Mode -eq 'raw' -and $Offset -eq 0) {
+                    $RunnerArguments += '--hook-flush'
+                }
                 $RunnerArguments += $Blob
                 $ExpectedStatus = if ($Mode -eq 'exception' -and $Language -eq 'c') { 0xC0000005 } else { 0 }
                 Invoke-Runner $Name $Language $Mode $RunnerArguments -ExpectedType $ExpectedType `

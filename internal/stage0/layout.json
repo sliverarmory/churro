@@ -5,23 +5,23 @@
       "sections": [
         {
           "name": "HASH",
-          "start": 8192,
-          "end": 12288
+          "start": 49152,
+          "end": 53248
         },
         {
           "name": "CIPHER",
-          "start": 12288,
-          "end": 16384
+          "start": 53248,
+          "end": 57344
         },
         {
           "name": "DEPACK",
-          "start": 16384,
-          "end": 20480
+          "start": 57344,
+          "end": 61440
         },
         {
           "name": "MAIN",
-          "start": 20480,
-          "end": 28672
+          "start": 61440,
+          "end": 69632
         }
       ],
       "churro_unload_rva": 4647
@@ -30,51 +30,51 @@
       "sections": [
         {
           "name": "HASH",
-          "start": 16384,
-          "end": 20480
+          "start": 20480,
+          "end": 24576
         },
         {
           "name": "CIPHER",
-          "start": 8192,
-          "end": 12288
-        },
-        {
-          "name": "DEPACK",
           "start": 12288,
           "end": 16384
         },
         {
+          "name": "DEPACK",
+          "start": 16384,
+          "end": 20480
+        },
+        {
           "name": "MAIN",
-          "start": 20480,
-          "end": 28672
+          "start": 24576,
+          "end": 32768
         }
       ],
-      "churro_unload_rva": 29361
+      "churro_unload_rva": 33457
     },
     "arm64": {
       "sections": [
         {
           "name": "HASH",
-          "start": 16384,
-          "end": 20480
+          "start": 20480,
+          "end": 24576
         },
         {
           "name": "CIPHER",
-          "start": 8192,
-          "end": 12288
-        },
-        {
-          "name": "DEPACK",
           "start": 12288,
           "end": 16384
         },
         {
+          "name": "DEPACK",
+          "start": 16384,
+          "end": 20480
+        },
+        {
           "name": "MAIN",
-          "start": 20480,
-          "end": 28672
+          "start": 24576,
+          "end": 32768
         }
       ],
-      "churro_unload_rva": 29284
+      "churro_unload_rva": 33380
     }
   }
 }

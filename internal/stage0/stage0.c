@@ -48,7 +48,10 @@ enum { PAGE_NOACCESS = 1, PAGE_READONLY = 2, PAGE_READWRITE = 4,
        MEM_COMMIT_RESERVE = 0x3000,
        MEM_RELEASE = 0x8000, MAX_IMAGE = 0x20000000, MAX_MODULES = 4096,
        SECTION_ALL_ACCESS = 0x000f001f, SEC_IMAGE = 0x1000000, SEC_COMMIT = 0x8000000,
-       GENERIC_READ = 0x80000000, OPEN_EXISTING = 3, DECODER_SIZE = 4096 };
+       GENERIC_READ = 0x80000000, SYNCHRONIZE = 0x100000, OPEN_EXISTING = 3,
+       OBJ_CASE_INSENSITIVE = 0x40, FILE_NON_DIRECTORY_FILE = 0x40,
+       FILE_SYNCHRONOUS_IO_NONALERT = 0x20, DECODER_SIZE = 4096,
+       SYSCALL_COUNT = 9, SYSCALL_TABLE_LIMIT = 2048 };
 
 struct config {
   u8 magic[8];
@@ -124,6 +127,12 @@ typedef i32 (WINCALL *map_view_fn)(void *, void *, void **, uptr, size_t, void *
 typedef i32 (WINCALL *unmap_view_fn)(void *, void *);
 typedef void *(WINCALL *create_file_fn)(const u16 *, u32, u32, void *, u32, u32, void *);
 typedef i32 (WINCALL *close_fn)(void *);
+typedef i32 (WINCALL *nt_alloc_fn)(void *, void **, uptr, size_t *, u32, u32);
+typedef i32 (WINCALL *nt_free_fn)(void *, void **, size_t *, u32);
+typedef i32 (WINCALL *nt_open_fn)(void **, u32, void *, void *, u32, u32);
+typedef i32 (WINCALL *nt_close_fn)(void *);
+typedef u8 (WINCALL *rtl_path_fn)(const u16 *, struct unicode_string *, u16 **, void *);
+typedef u8 (WINCALL *rtl_free_heap_fn)(void *, u32, void *);
 typedef i32 (WINCALL *dllmain_fn)(void *, u32, void *);
 typedef void (WINCALL *tls_fn)(void *, u32, void *);
 typedef void (ENTRY_ABI *export_fn)(void);
@@ -146,6 +155,44 @@ struct api {
   close_fn close;
   void *kernel_ref;
 };
+
+struct syscall_desc {
+  u32 service_word;
+  u32 trap_rva;
+  u32 stub_format;
+  u32 resolved;
+};
+
+struct syscall_desc churro_syscall_descs[SYSCALL_COUNT] STATE_ATTRIBUTES;
+extern i32 WINCALL churro_sc_alloc(void *, void **, uptr, size_t *, u32, u32);
+extern i32 WINCALL churro_sc_free(void *, void **, size_t *, u32);
+extern i32 WINCALL churro_sc_protect(void *, void **, size_t *, u32, u32 *);
+extern i32 WINCALL churro_sc_flush(void *, const void *, size_t);
+extern i32 WINCALL churro_sc_open(void **, u32, void *, void *, u32, u32);
+extern i32 WINCALL churro_sc_close(void *);
+extern i32 WINCALL churro_sc_create_section(void **, u32, void *, i64 *, u32, u32, void *);
+extern i32 WINCALL churro_sc_map_view(void *, void *, void **, uptr, size_t, void *, size_t *, u32, u32, u32);
+extern i32 WINCALL churro_sc_unmap_view(void *, void *);
+#ifdef CHURRO_TEST
+static i32 WINCALL test_sc_alloc(void *a, void **b, uptr c, size_t *d, u32 e, u32 f) { (void)a;(void)b;(void)c;(void)d;(void)e;(void)f; return -1; }
+static i32 WINCALL test_sc_free(void *a, void **b, size_t *c, u32 d) { (void)a;(void)b;(void)c;(void)d; return -1; }
+static i32 WINCALL test_sc_protect(void *a, void **b, size_t *c, u32 d, u32 *e) { (void)a;(void)b;(void)c;(void)d;(void)e; return -1; }
+static i32 WINCALL test_sc_flush(void *a, const void *b, size_t c) { (void)a;(void)b;(void)c; return -1; }
+static i32 WINCALL test_sc_open(void **a, u32 b, void *c, void *d, u32 e, u32 f) { (void)a;(void)b;(void)c;(void)d;(void)e;(void)f; return -1; }
+static i32 WINCALL test_sc_close(void *a) { (void)a; return -1; }
+static i32 WINCALL test_sc_create(void **a, u32 b, void *c, i64 *d, u32 e, u32 f, void *g) { (void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g; return -1; }
+static i32 WINCALL test_sc_map(void *a, void *b, void **c, uptr d, size_t e, void *f, size_t *g, u32 h, u32 i, u32 j) { (void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;(void)i;(void)j; return -1; }
+static i32 WINCALL test_sc_unmap(void *a, void *b) { (void)a;(void)b; return -1; }
+i32 WINCALL churro_sc_alloc(void *a, void **b, uptr c, size_t *d, u32 e, u32 f) { return test_sc_alloc(a,b,c,d,e,f); }
+i32 WINCALL churro_sc_free(void *a, void **b, size_t *c, u32 d) { return test_sc_free(a,b,c,d); }
+i32 WINCALL churro_sc_protect(void *a, void **b, size_t *c, u32 d, u32 *e) { return test_sc_protect(a,b,c,d,e); }
+i32 WINCALL churro_sc_flush(void *a, const void *b, size_t c) { return test_sc_flush(a,b,c); }
+i32 WINCALL churro_sc_open(void **a, u32 b, void *c, void *d, u32 e, u32 f) { return test_sc_open(a,b,c,d,e,f); }
+i32 WINCALL churro_sc_close(void *a) { return test_sc_close(a); }
+i32 WINCALL churro_sc_create_section(void **a, u32 b, void *c, i64 *d, u32 e, u32 f, void *g) { return test_sc_create(a,b,c,d,e,f,g); }
+i32 WINCALL churro_sc_map_view(void *a, void *b, void **c, uptr d, size_t e, void *f, size_t *g, u32 h, u32 i, u32 j) { return test_sc_map(a,b,c,d,e,f,g,h,i,j); }
+i32 WINCALL churro_sc_unmap_view(void *a, void *b) { return test_sc_unmap(a,b); }
+#endif
 
 /* Compilers can emit these calls even with -ffreestanding. */
 void *memcpy(void *d, const void *s, size_t n) {
@@ -210,6 +257,8 @@ static void cache_sync(u8 *start, u8 *end) {
 #if defined(__aarch64__)
   uptr first = (uptr)start & ~(uptr)63, last = (uptr)end;
   for (uptr p = first; p < last; p += 64) __asm__ volatile("dc cvau, %0" :: "r"(p) : "memory");
+  __asm__ volatile("dsb ish" ::: "memory");
+  for (uptr p = first; p < last; p += 64) __asm__ volatile("ic ivau, %0" :: "r"(p) : "memory");
   __asm__ volatile("dsb ish; isb" ::: "memory");
 #else
   (void)start; (void)end;
@@ -389,7 +438,7 @@ static void *get_peb(void) {
 static int os_export_directory(u8 *base, u32 *size, u32 *rva, u32 *len) {
   if (read16(base) != 0x5a4d) return 0;
   u32 nt = read32(base + 0x3c);
-  if (nt > 0x100000 || read32(base + nt) != 0x4550) return 0;
+  if (nt > 0x100000 || read32(base + nt) != 0x4550 || read16(base + nt + 4) != TARGET_MACHINE) return 0;
   u8 *opt = base + nt + 24;
   if (read16(opt) != (IS_64 ? 0x20b : 0x10b)) return 0;
   *size = read32(opt + 56);
@@ -445,6 +494,446 @@ static void *os_export(struct api *a, u8 *base, u64 wanted, u64 iv) {
   }
   return 0;
 }
+
+struct zw_entry {
+  u32 rva, service_word, trap_rva, stub_format;
+  u8 clean;
+};
+struct zw_table {
+  u32 count;
+  struct zw_entry entries[SYSCALL_TABLE_LIMIT];
+};
+static struct zw_table direct_zw_table STATE_ATTRIBUTES;
+
+static int image_executable(u8 *base, u32 size, u32 rva) {
+  u32 nt = read32(base + 0x3c), sections = read16(base + nt + 6);
+  u32 optional = read16(base + nt + 20), offset = nt + 24 + optional;
+  if (sections > 96 || offset < nt || !in_range(offset, sections * 40, size)) return 0;
+  for (u32 i = 0; i < sections; ++i) {
+    const u8 *s = base + offset + i * 40;
+    u32 start = read32(s + 12), length = read32(s + 8), raw = read32(s + 16);
+    if (raw > length) length = raw;
+    if ((read32(s + 36) & 0x20000000u) && in_range(rva, 1, size) &&
+        rva >= start && rva - start < length) return 1;
+  }
+  return 0;
+}
+
+static int decode_service(const u8 *p, u32 available, u32 arg_bytes, u32 *trap,
+                          u32 *format, u32 *service_word) {
+#if defined(__x86_64__)
+  (void)arg_bytes;
+  if (available < 10 || p[0] != 0x4c || p[1] != 0x8b || p[2] != 0xd1 || p[3] != 0xb8) return 0;
+  u32 limit = available < 32 ? available : 32;
+  for (u32 i = 8; i + 1 < limit; ++i) {
+    if (p[i] == 0x0f && p[i + 1] == 0x05) {
+      *trap = i; *format = 1; *service_word = read32(p + 4); return 1;
+    }
+  }
+#elif defined(__i386__)
+  if (available < 7 || p[0] != 0xb8) return 0;
+  u32 limit = available < 40 ? available : 40;
+  int transition = 0;
+  for (u32 i = 5; i < limit; ++i) {
+    if (i + 1 < limit && p[i] == 0xcd && p[i + 1] == 0x2e) { transition = 1; *trap = i; }
+    if (i + 6 < limit && p[i] == 0x64 && p[i + 1] == 0xff && p[i + 2] == 0x15 &&
+        read32(p + i + 3) == 0xc0) { transition = 1; *trap = i; }
+    if (i >= 5 && i + 1 < limit && p[i - 5] == 0xba && p[i] == 0xff && p[i + 1] == 0xd2) {
+      transition = 1; *trap = i;
+    }
+    if (transition && i + 2 < limit && p[i] == 0xc2 && (!arg_bytes || read16(p + i + 1) == arg_bytes)) {
+      *format = 1; *service_word = read32(p + 1); return 1;
+    }
+  }
+#else
+  (void)arg_bytes;
+  if (available < 8) return 0;
+  u32 first = read32(p);
+  if ((first & 0xffe0001fu) == 0xd4000001u && read32(p + 4) == 0xd65f03c0u) {
+    *trap = 0; *format = 1; *service_word = (first >> 5) & 0xffff; return 1;
+  }
+  if (available >= 12 && read32(p + 4) == 0xd4000001u && read32(p + 8) == 0xd65f03c0u &&
+      ((first & 0xff80001fu) == 0xd2800008u || (first & 0x7f80001fu) == 0x52800008u) &&
+      ((first >> 21) & 3) == 0) {
+    *trap = 4; *format = 2; *service_word = (first >> 5) & 0xffff; return 1;
+  }
+#endif
+  return 0;
+}
+
+static int build_zw_table(u8 *base, struct zw_table *table) {
+  u32 size, rva, len;
+  if (!os_export_directory(base, &size, &rva, &len)) return 0;
+  const u8 *exp = base + rva;
+  u32 funcs = read32(exp + 20), names = read32(exp + 24);
+  u32 ft = read32(exp + 28), nt = read32(exp + 32), ot = read32(exp + 36);
+  if (!names || names > SYSCALL_TABLE_LIMIT * 4 || funcs > size / 4 || names > size / 4 ||
+      !in_range(ft, funcs * 4, size) || !in_range(nt, names * 4, size) ||
+      !in_range(ot, names * 2, size)) return 0;
+  table->count = 0;
+  for (u32 i = 0; i < names; ++i) {
+    u32 nrva = read32(base + nt + i * 4), namelen;
+    if (!string_len(base, size, nrva, 255, &namelen) || namelen < 3) return 0;
+    const u8 *name = base + nrva;
+    if (name[0] != 'Z' || name[1] != 'w') continue;
+    u32 ordinal = read16(base + ot + i * 2);
+    if (ordinal >= funcs) return 0;
+    u32 address = read32(base + ft + ordinal * 4);
+    if (!address || address >= size || (address >= rva && address - rva < len) ||
+        !image_executable(base, size, address)) return 0;
+    u32 pos = table->count;
+    if (pos == SYSCALL_TABLE_LIMIT) return 0;
+    while (pos && table->entries[pos - 1].rva > address) {
+      table->entries[pos] = table->entries[pos - 1]; --pos;
+    }
+    if (pos && table->entries[pos - 1].rva == address) return 0;
+    if (pos < table->count && table->entries[pos + 1].rva == address) return 0;
+    table->entries[pos].rva = address;
+    table->entries[pos].clean = 0;
+    table->entries[pos].trap_rva = 0;
+    table->entries[pos].stub_format = 0;
+    ++table->count;
+  }
+  if (table->count < 16) return 0;
+  for (u32 i = 0; i < table->count; ++i) {
+    struct zw_entry *entry = &table->entries[i];
+    u32 remaining = size - entry->rva;
+    entry->clean = decode_service(base + entry->rva, remaining, 0, &entry->trap_rva,
+                                  &entry->stub_format, &entry->service_word);
+  }
+  return 1;
+}
+
+static int estimate_service(const struct zw_entry *anchor, u32 anchor_pos, u32 target_pos,
+                            u32 *service_word) {
+  i64 delta = (i64)target_pos - (i64)anchor_pos;
+#if defined(__i386__)
+  i64 low = (i64)(anchor->service_word & 0xffff) + delta;
+  if (low < 0 || low > 0xffff) return 0;
+  *service_word = (anchor->service_word & 0xffff0000u) | (u32)low;
+#else
+  i64 value = (i64)anchor->service_word + delta;
+  if (value < 0 || (u64)value > 0xffffffffu) return 0;
+  *service_word = (u32)value;
+#endif
+  return 1;
+}
+
+static int merge_estimates(u32 first, u32 second, u32 *merged) {
+#if defined(__i386__)
+  if ((first & 0xffff) != (second & 0xffff)) return 0;
+  *merged = (first & 0xffff) |
+            (((first & 0xffff0000u) == (second & 0xffff0000u)) ? (first & 0xffff0000u) : 0);
+#else
+  if (first != second) return 0;
+  *merged = first;
+#endif
+  return 1;
+}
+
+static int recover_service(const struct zw_table *table, u32 target, u32 *service_word,
+                           u32 *trap, u32 *format) {
+  u32 pos;
+  for (pos = 0; pos < table->count && table->entries[pos].rva != target; ++pos) {}
+  if (pos == table->count) return 0;
+  i32 lower = -1, upper = -1;
+  for (u32 i = 0; i < table->count; ++i) {
+    if (!table->entries[i].clean) continue;
+    if (i < pos) lower = (i32)i;
+    if (i > pos) { upper = (i32)i; break; }
+  }
+  u32 low_word = 0, high_word = 0;
+  int have_low = lower >= 0 && estimate_service(&table->entries[lower], (u32)lower, pos, &low_word);
+  int have_high = upper >= 0 && estimate_service(&table->entries[upper], (u32)upper, pos, &high_word);
+  u32 merged = 0;
+  if (have_low && have_high && merge_estimates(low_word, high_word, &merged)) {
+    *service_word = merged; *trap = table->entries[pos].trap_rva;
+    *format = table->entries[pos].stub_format; return 1;
+  }
+  if (have_low && !have_high) {
+    u32 second_word;
+    int second = 0;
+    for (i32 i = lower - 1; i >= 0; --i) if (table->entries[i].clean) {
+      second = estimate_service(&table->entries[i], (u32)i, pos, &second_word); break;
+    }
+    if (second && merge_estimates(second_word, low_word, &merged)) {
+      *service_word = merged; *trap = table->entries[pos].trap_rva;
+      *format = table->entries[pos].stub_format; return 1;
+    }
+  }
+  if (have_high && !have_low) {
+    u32 second_word;
+    int second = 0;
+    for (u32 i = (u32)upper + 1; i < table->count; ++i) if (table->entries[i].clean) {
+      second = estimate_service(&table->entries[i], i, pos, &second_word); break;
+    }
+    if (second && merge_estimates(second_word, high_word, &merged)) {
+      *service_word = merged; *trap = table->entries[pos].trap_rva;
+      *format = table->entries[pos].stub_format; return 1;
+    }
+  }
+  if (lower < 0 && upper < 0) {
+#if defined(__i386__)
+    *service_word = pos;
+#else
+    *service_word = pos;
+#endif
+    *trap = 0; *format = 0; return 1;
+  }
+  return 0;
+}
+
+static const u8 syscall_hash_slots[SYSCALL_COUNT] = {5, 6, 16, 8, 14, 15, 11, 12, 13};
+static const u16 syscall_arg_bytes[SYSCALL_COUNT] = {24, 16, 20, 12, 24, 4, 28, 40, 8};
+
+static u32 resolve_services(u8 *base, struct syscall_desc *desc) {
+  u32 size, export_rva, export_len, mask = 0;
+  if (!os_export_directory(base, &size, &export_rva, &export_len)) return 0;
+  for (u32 i = 0; i < SYSCALL_COUNT; ++i) {
+    u8 *address = os_export(0, base, config.hashes[syscall_hash_slots[i]], config.hash_iv);
+    if (!address || address < base || (u32)(address - base) >= size ||
+        !image_executable(base, size, (u32)(address - base))) continue;
+    u32 rva = (u32)(address - base), trap = 0, format = 0, word = 0;
+    if (decode_service(address, size - rva, syscall_arg_bytes[i], &trap, &format, &word)) {
+      desc[i].service_word = word; desc[i].trap_rva = rva + trap;
+      desc[i].stub_format = format; desc[i].resolved = 1; mask |= 1u << i;
+    }
+  }
+  if (!build_zw_table(base, &direct_zw_table)) return mask;
+  for (u32 i = 0; i < SYSCALL_COUNT; ++i) {
+    if (!desc[i].resolved) continue;
+    u8 *address = os_export(0, base, config.hashes[syscall_hash_slots[i]], config.hash_iv);
+    u32 rva = (u32)(address - base), word = 0, trap = 0, format = 0;
+    if (recover_service(&direct_zw_table, rva, &word, &trap, &format)) {
+      if (word != desc[i].service_word) {
+        desc[i].service_word = word; desc[i].trap_rva = rva + trap; desc[i].stub_format = format;
+      }
+    } else {
+      u32 pos;
+      for (pos = 0; pos < direct_zw_table.count && direct_zw_table.entries[pos].rva != rva; ++pos) {}
+      if (pos != direct_zw_table.count) { desc[i].resolved = 0; mask &= ~(1u << i); }
+    }
+  }
+  for (u32 i = 0; i < SYSCALL_COUNT; ++i) {
+    if (desc[i].resolved) continue;
+    u8 *address = os_export(0, base, config.hashes[syscall_hash_slots[i]], config.hash_iv);
+    if (!address || address < base) continue;
+    u32 rva = (u32)(address - base), word = 0, trap = 0, format = 0;
+    if (recover_service(&direct_zw_table, rva, &word, &trap, &format)) {
+      desc[i].service_word = word; desc[i].trap_rva = rva + trap;
+      desc[i].stub_format = format; desc[i].resolved = 1; mask |= 1u << i;
+    }
+  }
+  return mask;
+}
+
+static int module_full_path(u8 *wanted, struct unicode_string *path) {
+  u8 *peb = get_peb();
+  if (!peb) return 0;
+  u8 *ldr = (u8 *)readptr(peb + (IS_64 ? 0x18 : 0x0c));
+  if (!ldr) return 0;
+  u8 *head = ldr + (IS_64 ? 0x20 : 0x14), *node = (u8 *)readptr(head);
+  for (u32 i = 0; node && node != head && i < 512; ++i) {
+    if ((u8 *)readptr(node + (IS_64 ? 0x20 : 0x10)) == wanted) {
+      u8 *us = node + (IS_64 ? 0x38 : 0x1c);
+      u16 length = read16(us), capacity = read16(us + 2);
+      u16 *buffer = (u16 *)readptr(us + 4);
+      if (!buffer || !length || length > capacity || (length & 1) || length > 2048) return 0;
+      path->length = length; path->capacity = capacity; path->buffer = buffer; return 1;
+    }
+    node = (u8 *)readptr(node);
+  }
+  return 0;
+}
+
+static void *process_heap(void) {
+  u8 *peb = get_peb();
+  return peb ? (void *)readptr(peb + (IS_64 ? 0x30 : 0x18)) : 0;
+}
+
+struct object_attributes {
+  u32 length;
+  void *root;
+  struct unicode_string *name;
+  u32 attributes;
+  void *security;
+  void *quality;
+};
+struct io_status { uptr status, information; };
+
+static int open_converted(const u16 *path, rtl_path_fn convert, rtl_free_heap_fn release,
+                          void **file) {
+  struct unicode_string converted;
+  memset(&converted, 0, sizeof(converted));
+  void *heap = process_heap();
+  if (!heap) return 0;
+  if (!convert(path, &converted, 0, 0) || !converted.buffer) {
+    if (converted.buffer) release(heap, 0, converted.buffer);
+    return 0;
+  }
+  struct object_attributes object;
+  object.length = sizeof(object); object.root = 0; object.name = &converted;
+  object.attributes = OBJ_CASE_INSENSITIVE; object.security = 0; object.quality = 0;
+  struct io_status io;
+  memset(&io, 0, sizeof(io));
+  *file = 0;
+  i32 status = churro_sc_open(file, GENERIC_READ | SYNCHRONIZE, &object, &io, 1,
+                              FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT);
+  int released = release(heap, 0, converted.buffer);
+  if ((!released || status < 0) && *file) {
+    if (churro_sc_close(*file) < 0) return 0;
+    *file = 0;
+  }
+  return status >= 0 && *file && released;
+}
+
+static int same_image(u8 *loaded, u8 *clean) {
+  u32 ls, lr, ll, cs, cr, cl;
+  if (!os_export_directory(loaded, &ls, &lr, &ll) || !os_export_directory(clean, &cs, &cr, &cl) ||
+      ls != cs || lr != cr || ll != cl) return 0;
+  u32 lnt = read32(loaded + 0x3c), cnt = read32(clean + 0x3c);
+  if (read32(loaded + lnt + 8) != read32(clean + cnt + 8) ||
+      read32(loaded + lnt + 24 + 64) != read32(clean + cnt + 24 + 64)) return 0;
+  const u8 *le = loaded + lr, *ce = clean + cr;
+  for (u32 i = 0; i < 7; ++i) if (read32(le + 16 + i * 4) != read32(ce + 16 + i * 4)) return 0;
+  return 1;
+}
+
+static u8 *map_clean_ntdll(u8 *loaded, rtl_path_fn convert, rtl_free_heap_fn release) {
+  struct unicode_string path;
+  void *file = 0, *section = 0, *base = 0;
+  if (!module_full_path(loaded, &path) || !open_converted(path.buffer, convert, release, &file)) return 0;
+  i32 status = churro_sc_create_section(&section, SECTION_ALL_ACCESS, 0, 0, PAGE_READONLY, SEC_IMAGE, file);
+  i32 close_status = churro_sc_close(file);
+  if (status < 0 || close_status < 0 || !section) {
+    if (section) churro_sc_close(section);
+    return 0;
+  }
+  size_t view = 0;
+  status = churro_sc_map_view(section, (void *)(uptr)-1, &base, 0, 0, 0, &view, 1, 0, PAGE_READONLY);
+  close_status = churro_sc_close(section);
+  u32 loaded_size, loaded_rva, loaded_len;
+  if (status < 0 || close_status < 0 || !base ||
+      !os_export_directory(loaded, &loaded_size, &loaded_rva, &loaded_len) || view < loaded_size) {
+    if (base) churro_sc_unmap_view((void *)(uptr)-1, base);
+    return 0;
+  }
+  if (!same_image(loaded, base)) {
+    churro_sc_unmap_view((void *)(uptr)-1, base); return 0;
+  }
+  return base;
+}
+
+#if defined(__aarch64__)
+static u8 *arm64_syscall_stub(u32 index) {
+  switch (index) {
+    case 0: return (u8 *)churro_sc_alloc;
+    case 1: return (u8 *)churro_sc_free;
+    case 2: return (u8 *)churro_sc_protect;
+    case 3: return (u8 *)churro_sc_flush;
+    case 4: return (u8 *)churro_sc_open;
+    case 5: return (u8 *)churro_sc_close;
+    case 6: return (u8 *)churro_sc_create_section;
+    case 7: return (u8 *)churro_sc_map_view;
+    default: return (u8 *)churro_sc_unmap_view;
+  }
+}
+static int publish_arm64_syscalls(void) {
+  u8 *start = arm64_syscall_stub(0), *end = start + 8;
+  for (u32 i = 0; i < SYSCALL_COUNT; ++i) {
+    u8 *stub = arm64_syscall_stub(i);
+    if (!churro_syscall_descs[i].resolved || churro_syscall_descs[i].service_word > 0xffff ||
+        ((uptr)stub & 3)) return 0;
+    write32(stub, 0xd4000001u | (churro_syscall_descs[i].service_word << 5));
+    if (stub < start) start = stub;
+    if (stub + 8 > end) end = stub + 8;
+  }
+  cache_sync(start, end);
+  return churro_sc_flush((void *)(uptr)-1, start, (size_t)(end - start)) >= 0;
+}
+#else
+static int publish_arm64_syscalls(void) { return 1; }
+#endif
+
+static rtl_path_fn direct_rtl_path STATE_ATTRIBUTES;
+static rtl_free_heap_fn direct_rtl_free_heap STATE_ATTRIBUTES;
+
+static void *WINCALL direct_alloc(void *base, size_t size, u32 type, u32 protection) {
+  size_t region = size;
+  if (churro_sc_alloc((void *)(uptr)-1, &base, 0, &region, type, protection) < 0) return 0;
+  return base;
+}
+static i32 WINCALL direct_free(void *base, size_t size, u32 type) {
+  size_t region = size;
+  return churro_sc_free((void *)(uptr)-1, &base, &region, type) >= 0;
+}
+static i32 WINCALL direct_protect(void *base, size_t size, u32 protection, u32 *old) {
+  size_t region = size;
+  return churro_sc_protect((void *)(uptr)-1, &base, &region, protection, old) >= 0;
+}
+static i32 WINCALL direct_flush(void *process, const void *base, size_t size) {
+  return churro_sc_flush(process, base, size) >= 0;
+}
+static void *WINCALL direct_create_file(const u16 *path, u32 access, u32 share, void *security,
+                                        u32 disposition, u32 options, void *template) {
+  (void)access; (void)share; (void)security; (void)disposition; (void)options; (void)template;
+  void *file = 0;
+  if (!open_converted(path, direct_rtl_path, direct_rtl_free_heap, &file)) return (void *)(uptr)-1;
+  return file;
+}
+static i32 WINCALL direct_close(void *handle) { return churro_sc_close(handle) >= 0; }
+
+static int direct_bootstrap(struct api *a, u8 *ntdll, rtl_path_fn convert, rtl_free_heap_fn release) {
+  memset(churro_syscall_descs, 0, sizeof(churro_syscall_descs));
+  u32 mask = resolve_services(ntdll, churro_syscall_descs);
+  const u32 bootstrap_services = (1u << 4) | (1u << 5) | (1u << 6) | (1u << 7) | (1u << 8);
+  if (mask != (1u << SYSCALL_COUNT) - 1) {
+    if ((mask & bootstrap_services) != bootstrap_services) return 0;
+#if defined(__aarch64__)
+    for (u32 i = 0; i < SYSCALL_COUNT; ++i) if (churro_syscall_descs[i].resolved) {
+      if (churro_syscall_descs[i].service_word > 0xffff) return 0;
+      write32(arm64_syscall_stub(i), 0xd4000001u | (churro_syscall_descs[i].service_word << 5));
+    }
+    cache_sync(arm64_syscall_stub(0), arm64_syscall_stub(SYSCALL_COUNT - 1) + 8);
+#endif
+    u8 *clean = map_clean_ntdll(ntdll, convert, release);
+    if (!clean) return 0;
+    struct syscall_desc recovered[SYSCALL_COUNT];
+    memset(recovered, 0, sizeof(recovered));
+    u32 clean_mask = resolve_services(clean, recovered);
+    if (clean_mask != (1u << SYSCALL_COUNT) - 1) {
+      churro_sc_unmap_view((void *)(uptr)-1, clean); return 0;
+    }
+    for (u32 i = 0; i < SYSCALL_COUNT; ++i) if (churro_syscall_descs[i].resolved) {
+#if defined(__i386__)
+      if ((churro_syscall_descs[i].service_word & 0xffff) != (recovered[i].service_word & 0xffff)) {
+#else
+      if (churro_syscall_descs[i].service_word != recovered[i].service_word) {
+#endif
+        churro_sc_unmap_view((void *)(uptr)-1, clean); return 0;
+      }
+    }
+    memcpy(churro_syscall_descs, recovered, sizeof(churro_syscall_descs));
+    if (churro_sc_unmap_view((void *)(uptr)-1, clean) < 0) return 0;
+  }
+  if (!publish_arm64_syscalls()) return 0;
+  direct_rtl_path = convert; direct_rtl_free_heap = release;
+  a->alloc = direct_alloc; a->free = direct_free; a->protect = direct_protect;
+#if !defined(CHURRO_TEST) && defined(__i386__)
+  __asm__("leal churro_sc_protect@GOTOFF(%%ebx), %0" : "=r"(a->protect_native));
+  __asm__("leal churro_sc_create_section@GOTOFF(%%ebx), %0" : "=r"(a->create_section));
+  __asm__("leal churro_sc_map_view@GOTOFF(%%ebx), %0" : "=r"(a->map_view));
+  __asm__("leal churro_sc_unmap_view@GOTOFF(%%ebx), %0" : "=r"(a->unmap_view));
+#else
+  a->protect_native = churro_sc_protect;
+  a->create_section = churro_sc_create_section;
+  a->map_view = churro_sc_map_view;
+  a->unmap_view = churro_sc_unmap_view;
+#endif
+  a->flush = direct_flush; a->create_file = direct_create_file; a->close = direct_close;
+  return 1;
+}
+
 static void *get_proc(struct api *a, void *module, const char *name, u32 length, u32 ordinal) {
   struct ansi_string s;
   s.length = (u16)length; s.capacity = (u16)(length + 1); s.buffer = (char *)name;
@@ -504,6 +993,16 @@ static int bootstrap(struct api *a) {
   a->proc = (ldr_proc_fn)os_export(0, ntdll, config.hashes[3], config.hash_iv);
   a->unload = (ldr_unload_fn)os_export(0, ntdll, config.hashes[4], config.hash_iv);
   if (!a->load || !a->proc || !a->unload) return 0;
+#if IS_64
+  RESOLVE(a, ntdll, add_table, add_table_fn, 9);
+  RESOLVE(a, ntdll, delete_table, delete_table_fn, 10);
+  if (!a->add_table || !a->delete_table) return 0;
+#endif
+  if (config.flags & 512) {
+    rtl_path_fn convert = (rtl_path_fn)os_export(a, ntdll, config.hashes[1], config.hash_iv);
+    rtl_free_heap_fn release = (rtl_free_heap_fn)os_export(a, ntdll, config.hashes[7], config.hash_iv);
+    return convert && release && direct_bootstrap(a, ntdll, convert, release);
+  }
   void *kernel = find_os_module(config.hashes[1], config.hash_iv);
   if (!kernel) {
     kernel = load_module(a, (const u8 *)"kernel32.dll", 12);
@@ -520,11 +1019,6 @@ static int bootstrap(struct api *a) {
   RESOLVE(a, kernel, create_file, create_file_fn, 14);
   RESOLVE(a, kernel, close, close_fn, 15);
   a->protect_native = (protect_native_fn)os_export(a, ntdll, config.hashes[16], config.hash_iv);
-#if IS_64
-  RESOLVE(a, ntdll, add_table, add_table_fn, 9);
-  RESOLVE(a, ntdll, delete_table, delete_table_fn, 10);
-  if (!a->add_table || !a->delete_table) return 0;
-#endif
   return a->alloc && a->free && a->protect && a->flush && a->create_section &&
          a->map_view && a->unmap_view && a->create_file && a->close && a->protect_native;
 }
@@ -962,7 +1456,7 @@ u32 ENTRY_ABI churro_start(void) {
   if (config.magic[0] != 'C' || config.magic[1] != 'H' || config.magic[2] != 'U' ||
       config.magic[3] != 'R' || config.magic[4] != 'R' || config.magic[5] != 'O' ||
       config.magic[6] != '0' || config.magic[7] != '1' || config.version != 2 ||
-      config.flags > 511 || !config.packed_len || !config.raw_len ||
+      config.flags > 1023 || !config.packed_len || !config.raw_len ||
       config.packed_len > MAX_IMAGE || config.raw_len > MAX_IMAGE ||
       (!(config.flags & 1) && config.packed_len != config.raw_len) ||
       config.decode_len < 480 || config.decode_len > MAX_IMAGE ||

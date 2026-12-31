@@ -42,7 +42,7 @@ func TestEmbeddedLayoutAndProvenance(t *testing.T) {
 	if m.Compiler != "zig "+strings.TrimSpace(string(pin)) {
 		t.Fatalf("compiler provenance differs from pin: %s", m.Compiler)
 	}
-	if len(m.Sources) != 5 || len(m.Blobs) != 3 {
+	if len(m.Sources) != 6 || len(m.Blobs) != 3 {
 		t.Fatal("incomplete provenance")
 	}
 	for name, hash := range m.Sources {

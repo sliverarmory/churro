@@ -13,6 +13,7 @@ type caseResult struct {
 	Transport       string `json:"transport"`
 	Mode            string `json:"implant_mode"`
 	Compression     string `json:"compression"`
+	SyscallMode     string `json:"syscall_mode"`
 	Status          string `json:"status"`
 	DurationMS      int64  `json:"duration_ms"`
 	Detail          string `json:"detail,omitempty"`
@@ -52,7 +53,7 @@ func matrixCases(transports, modes string) ([]caseResult, error) {
 	for _, transport := range selectedTransports {
 		for _, mode := range selectedModes {
 			for _, compression := range []string{"raw", "aplib", "raw-random", "aplib-random", "header", "decoy", "native", "sections", "sections-aplib", "sections-random", "sections-aplib-random", "scrub", "native-scrub", "unload", "unload-release", "native-unload", "unload-secured"} {
-				cases = append(cases, caseResult{Transport: transport, Mode: mode, Compression: compression, Status: "not_run"})
+				cases = append(cases, caseResult{Transport: transport, Mode: mode, Compression: compression, SyscallMode: syscallMode(compression), Status: "not_run"})
 			}
 		}
 	}
@@ -147,10 +148,10 @@ func writeReportWithError(dir, arch string, cases []caseResult, runErr error) er
 		fmt.Fprintf(&md, "Run error: %s\n\n", html.EscapeString(detail))
 	}
 	md.WriteString("Each passing case registered and returned the exact Ping nonce. Encoders are outside this matrix.\n\n")
-	md.WriteString("| Transport | Mode | Compression | Result | Time (ms) | Detail |\n|---|---|---|---|---:|---|\n")
+	md.WriteString("| Transport | Mode | Compression | Syscalls | Result | Time (ms) | Detail |\n|---|---|---|---|---|---:|---|\n")
 	escape := strings.NewReplacer("|", "\\|", "\r", "", "\n", "<br>")
 	for _, c := range cases {
-		fmt.Fprintf(&md, "| %s | %s | %s | %s | %d | %s |\n", c.Transport, c.Mode, c.Compression,
+		fmt.Fprintf(&md, "| %s | %s | %s | %s | %s | %d | %s |\n", c.Transport, c.Mode, c.Compression, c.SyscallMode,
 			strings.ToUpper(c.Status), c.DurationMS, escape.Replace(html.EscapeString(c.Detail)))
 	}
 	if baselines.Enabled {

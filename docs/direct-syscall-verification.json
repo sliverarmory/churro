@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "verified_utc": "2026-12-31",
+  "loaders": {
+    "386": {
+      "size": 77824,
+      "sha256": "06fa0949cbaca99283e7134dd9828b35405f651096244270b73bc8b49d192869"
+    },
+    "amd64": {
+      "size": 98304,
+      "sha256": "d49e4b0493222e0876ba69a88a39fffc86d58dde39649e35d338af6aa18de378"
+    },
+    "arm64": {
+      "size": 98304,
+      "sha256": "51cd3e96c741d253418df343287fa3517c9419a46db6b7b807c7ce5d4acb7458",
+      "runtime_executed": false
+    }
+  },
+  "windows_runs": [
+    {
+      "environment": {
+        "caption": "Microsoft Windows Server 2019 Datacenter Evaluation",
+        "version": "10.0.17763",
+        "build": "17763",
+        "osArchitecture": "64-bit",
+        "testArchitecture": "amd64",
+        "powershell": "5.1.17763.2931",
+        "startedUTC": "2026-12-31T02:54:06.5969702Z"
+      },
+      "total": 137,
+      "passed": 137,
+      "failed": 0,
+      "churro_sha256": "58ebc1f7b33722cab7fcc8662df052da09fd0e1af409a43a3c2c0ca71fe4ec8f",
+      "runner_sha256": "093a661cb18320e451434d0260abf830a2e23f8ec783a573007895047980195c",
+      "hook_evidence": {
+        "case": "c-raw-offset0",
+        "service": "NtFlushInstructionCache",
+        "direct_hook_calls": 0,
+        "ordinary_control_calls": 1,
+        "marker": "CHURRO_DIRECT_HOOK_BYPASS=1"
+      }
+    },
+    {
+      "environment": {
+        "caption": "Microsoft Windows Server 2019 Datacenter Evaluation",
+        "version": "10.0.17763",
+        "build": "17763",
+        "osArchitecture": "64-bit",
+        "testArchitecture": "386",
+        "powershell": "5.1.17763.2931",
+        "startedUTC": "2026-12-31T02:54:33.6220385Z"
+      },
+      "total": 137,
+      "passed": 137,
+      "failed": 0,
+      "churro_sha256": "8c8cdc27f4f16a79ff874ec245032ba556a132dd5211e9d70d2e657f32e456c1",
+      "runner_sha256": "a935f0a7f173dd5eb17cda362db465dd91a55a66bcc48130d38750f809c4b8c7"
+    }
+  ]
+}

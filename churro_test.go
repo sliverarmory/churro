@@ -91,7 +91,7 @@ func TestDLLToShellcodeRandomized(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				options := Options{Compress: compress, Randomize: true, Seed: 42}
+				options := Options{Compress: compress, Randomize: true, Seed: 42, DirectSyscalls: true}
 				first, err := DLLToShellcode(f.b, options)
 				if err != nil {
 					t.Fatal(err)
@@ -155,6 +155,7 @@ func TestDLLToShellcodeRuntimeProfiles(t *testing.T) {
 		{"scrub", Options{ScrubMetadata: true}, 128, ""},
 		{"unload", Options{UnloadSupport: true}, 64, ""},
 		{"keep image", Options{UnloadSupport: true, KeepImage: true}, 320, ""},
+		{"direct syscalls", Options{DirectSyscalls: true}, 0x200, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := DLLToShellcode(f.b, tc.options)
@@ -170,6 +171,13 @@ func TestDLLToShellcodeRuntimeProfiles(t *testing.T) {
 			}
 			if got := binary.LittleEndian.Uint32(header[28:]); (got != 0) != tc.options.UnloadSupport {
 				t.Fatalf("unload RVA = %#x, support = %v", got, tc.options.UnloadSupport)
+			}
+			wantHeader := bytes.Clone(header)
+			if err := stage0.PatchHashes(wantHeader, 0); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(header, wantHeader) {
+				t.Fatal("hashes do not match the descriptor's direct-syscall profile")
 			}
 		})
 	}

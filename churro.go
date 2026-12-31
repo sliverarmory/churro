@@ -40,6 +40,8 @@ type Options struct {
 	UnloadSupport bool
 	// KeepImage leaves the manually mapped image or native module resident after unload.
 	KeepImage bool
+	// DirectSyscalls uses direct NT system calls and requires initial RWX.
+	DirectSyscalls bool
 }
 
 // DLLToShellcode validates a native DLL, selects its embedded loader, and returns
@@ -117,6 +119,9 @@ func DLLToShellcode(dll []byte, options Options) ([]byte, error) {
 	}
 	if options.KeepImage {
 		flags |= 256
+	}
+	if options.DirectSyscalls {
+		flags |= 0x200
 	}
 	if options.Randomize {
 		flags |= 2
