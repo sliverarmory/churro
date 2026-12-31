@@ -9,3 +9,4 @@
 testdata/e2e/rust/target/
 testdata/e2e/results/
 __pycache__/
+*.md
